@@ -189,20 +189,6 @@ def test_changepoints_enumerate_the_valid_axis(store):
     assert store.at(2).changepoints() == [jan, jun]
 
 
-def test_bisect_finds_a_monotonic_boundary(store):
-    assert store.bisect(lambda _: True) is None
-
-    for value in range(10):
-        commit(store, Write.set("n", value))
-
-    def first_at_least(threshold: int) -> int | None:
-        return store.bisect(lambda snapshot: snapshot.get("n") >= threshold)
-
-    assert first_at_least(0) == 1
-    assert first_at_least(7) == 8
-    assert first_at_least(10) is None
-
-
 def test_blame_names_the_assertion_in_force_and_its_source(store):
     jan, mar = ts("2020-01-01T00:00:00Z"), ts("2020-03-01T00:00:00Z")
     store.commit([Write.set("x", "a", jan)], source="message 1")

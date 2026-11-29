@@ -293,20 +293,6 @@ class Reader:
             """).fetchall()
         return [_recorded(row) for row in rows]
 
-    def bisect(self, predicate: Callable[[Snapshot], bool]) -> int | None:
-        """Returns the first event whose snapshot satisfies predicate, or None.
-
-        Assumes predicate is false up to some event and true from it on.
-        """
-        first, last, found = 1, self.length(), None
-        while first <= last:
-            middle = (first + last) // 2
-            if predicate(self.at(middle)):
-                found, last = middle, middle - 1
-            else:
-                first = middle + 1
-        return found
-
 
 class Store(Reader):
     """Read and append access to one tenant's history."""

@@ -78,7 +78,7 @@ Reads take a snapshot as query parameters: `event` or `known_at` for the transac
 
 A commit may carry an `Idempotency-Key` header of up to 255 characters, such as a UUID, so that a client can retry it after a timeout. Repeating the request with the same key returns the event the first attempt committed and commits nothing. Using the key for a different source or writes is rejected with 422. Valid times compare as instants, so `+05:30` and `Z` for the same moment make the same request. Keys belong to a tenant and are stored with their events, so they never expire.
 
-The API calls a Python library, imported as `py2tdb` because a module name can't start with a digit. Its `Store` and read-only `Reader` offer the same operations, plus `bisect`, which finds the first event after which a predicate on the snapshot holds.
+The API calls a Python library, imported as `py2tdb` because a module name can't start with a digit. Its `Store` and read-only `Reader` offer the same operations.
 
 ## Storage
 
