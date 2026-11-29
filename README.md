@@ -1,6 +1,6 @@
 # 2TDB
 
-2TDB is a bitemporal key-value store served over HTTP. It records when each value was true (valid time) and when the store learned it (transaction time), so it can answer both "what was true on 1 March?" and "what did we believe on 5 March?". History is append-only. A correction is a new assertion, and earlier answers stay reproducible. It runs on Postgres, keeps each tenant's history apart with row-level security, and searches facts by meaning with pgvector. The repository also holds a customer-support agent on Claude Haiku 5.5 whose only memory is a 2TDB store, and an evaluation comparing it with plain retrieval-augmented generation.
+2TDB is a bitemporal key-value store served over HTTP. It records when each value was true (valid time) and when the store learned it (transaction time), so it can answer both "what was true on 1 March?" and "what did we believe on 5 March?". History is append-only. A correction is a new assertion, and earlier answers stay reproducible. It runs on Postgres, keeps each tenant's history apart with row-level security, and can search facts by meaning with pgvector. The repository also holds a customer-support agent on Claude Haiku 5.5 whose only memory is a 2TDB store, and an evaluation comparing it with plain retrieval-augmented generation.
 
 The earlier Rust library, an embedded store on SQLite, is on the [`rust`](https://github.com/adityakamath255/2TDB/tree/rust) branch (tag `rust-0.1.0`). Its predecessor in Python is [TTDB](https://github.com/adityakamath255/TTDB).
 
@@ -71,7 +71,7 @@ Reads take a snapshot as query parameters: `event` or `known_at` for the transac
 | `GET /blame?key=` | the assertion that decides that value, with its event and source |
 | `GET /history?key=` | every assertion ever made for a key, in commit order |
 | `GET /state` | every key's value at a snapshot |
-| `GET /search?q=&limit=` | the values at a snapshot closest in meaning to `q` |
+| `GET /search?q=&limit=` | the values at a snapshot closest in meaning to `q`, if search is on |
 | `GET /changepoints` | every valid time at which some key changes |
 | `GET /diff` | how two snapshots differ, given as `from_event`, `to_valid_at`, and so on |
 | `GET /keys` | every key ever asserted |
@@ -84,7 +84,15 @@ The API calls a Python library, imported as `py2tdb` because a module name can't
 
 Events and assertions live in two append-only tables. The service logs in as a role that may only select and insert, and only within the tenant set for the transaction, so a missing filter can't leak another tenant's rows. Commits for one tenant take turns under an advisory lock, which keeps event numbers in commit order and commit times non-decreasing. A retry that arrives while its first attempt is still committing waits for the lock and then finds that attempt's event. Values sit in typed columns with CHECK constraints, so the database can't hold a value that contradicts its type.
 
-Each assertion's text (`key: value`) is embedded with all-MiniLM-L6-v2 when it is committed. Search ranks only the assertions that decide each key at the snapshot, so it can search what was known at any point.
+With search on, the default, each assertion's text (`key: value`) is embedded with all-MiniLM-L6-v2 when it is committed, into a table beside the log. Search ranks only the assertions that decide each key at the snapshot, so it can search what was known at any point.
+
+`PY2TDB_SEARCH=off` in `.env` builds the image without the model, and `/search` then answers 503. The image is 350 MB instead of 834 MB, and the running app uses about 50 MB of memory instead of 200 MB. Commits through the API then store no embeddings. To turn search on later, remove the setting, run `docker compose up -d --build`, and embed the facts committed in the meantime. The command logs in as the database owner, whose password is `POSTGRES_PASSWORD`:
+
+```sh
+docker compose exec app /app/.venv/bin/python -m py2tdb.embedding postgresql://postgres:postgres@db/pg2tdb
+```
+
+Until it has run, `/search` answers 503 with a message naming the command. Rerunning it embeds only what is still missing.
 
 ## Agent and evaluation
 

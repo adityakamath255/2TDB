@@ -29,6 +29,14 @@ class IdempotencyKeyReused(StoreError):
         self.key = key
 
 
+# not a StoreError, which means input the caller can fix; the agent hands
+# those back to the model
+class SearchUnavailable(Exception):
+    """Search can't run: the reader has no embedder, or some facts have no
+    embedding yet.
+    """
+
+
 class OutOfRange(StoreError):
     def __init__(self, event_id: int, length: int) -> None:
         super().__init__(f"no event {event_id}: the log holds {length} events")

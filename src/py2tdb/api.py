@@ -12,7 +12,6 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
-from py2tdb.embedding import Embedder
 from py2tdb.model import (
     Added,
     Changed,
@@ -24,6 +23,7 @@ from py2tdb.model import (
     OutOfRange,
     RecordedAssertion,
     Removed,
+    SearchUnavailable,
     Value,
     Write,
 )
@@ -197,7 +197,7 @@ def _reader(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(_bearer)],
 ) -> Iterator[Reader]:
     pool: ConnectionPool = request.app.state.pool
-    embed: Embed = request.app.state.embed
+    embed: Embed | None = request.app.state.embed
     with pool.connection() as connection:
         [(tenant, writable)] = connection.execute(
             "SELECT tenant, writable FROM api_key_tenant(%s)",
@@ -220,11 +220,12 @@ type ReaderDep = Annotated[Reader, Depends(_reader)]
 
 
 def create_app(
-    conninfo: str, embed: Embed, cors_origin: str | None = None
+    conninfo: str, embed: Embed | None, cors_origin: str | None = None
 ) -> FastAPI:
     """Returns the HTTP API; conninfo must log in as pg2tdb_app.
 
-    A page served from cors_origin may read through the API from a browser.
+    Without embed, search is off and /search answers 503. A page served
+    from cors_origin may read through the API from a browser.
     """
 
     @asynccontextmanager
@@ -266,6 +267,12 @@ def create_app(
             {"detail": "no database connection free; try again"},
             status_code=503,
         )
+
+    @app.exception_handler(SearchUnavailable)
+    def _unavailable(
+        request: Request, error: SearchUnavailable
+    ) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=503)
 
     @app.post("/events", status_code=201)
     def commit(
@@ -370,10 +377,22 @@ def create_app(
 def from_environment() -> FastAPI:
     """The app for `uvicorn --factory`, connecting to PY2TDB_DATABASE_URL.
 
-    PY2TDB_CORS_ORIGIN, if set, names the one origin whose pages may read.
+    PY2TDB_SEARCH is on (the default) or off; search needs the `search`
+    extra. PY2TDB_CORS_ORIGIN, if set, names the one origin whose pages may
+    read.
     """
+    match os.environ.get("PY2TDB_SEARCH", "on"):
+        case "on":
+            # fastembed is an optional dependency
+            from py2tdb.embedding import Embedder
+
+            embed = Embedder()
+        case "off":
+            embed = None
+        case other:
+            raise ValueError(f"PY2TDB_SEARCH must be on or off, not {other!r}")
     return create_app(
         os.environ["PY2TDB_DATABASE_URL"],
-        Embedder(),
+        embed,
         os.environ.get("PY2TDB_CORS_ORIGIN"),
     )

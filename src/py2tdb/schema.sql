@@ -54,8 +54,6 @@ CREATE TABLE changes (
     float_value double precision
         CHECK (float_value NOT IN ('NaN', 'Infinity', '-Infinity')),
     str_value   text,
-    -- "key: value" embedded by py2tdb.embedding.MODEL; null for a deletion
-    embedding   vector(384) CHECK ((kind = 'delete') = (embedding IS NULL)),
     PRIMARY KEY (tenant, key, valid, seq),
     FOREIGN KEY (tenant, seq) REFERENCES events,
     CHECK ((kind = 'bool') = (bool_value IS NOT NULL)
@@ -66,12 +64,27 @@ CREATE TABLE changes (
 
 CREATE INDEX changes_by_seq ON changes (tenant, seq);
 
+-- "key: value" of an assertion other than a deletion, embedded by
+-- py2tdb.embedding.MODEL. written with the assertion when the app has
+-- search on, and later by `python -m py2tdb.embedding` otherwise.
+CREATE TABLE embeddings (
+    tenant    bigint NOT NULL DEFAULT current_tenant(),
+    key       text COLLATE "C" NOT NULL,
+    valid     timestamptz NOT NULL,
+    seq       bigint NOT NULL,
+    embedding vector(384) NOT NULL,
+    PRIMARY KEY (tenant, key, valid, seq),
+    FOREIGN KEY (tenant, key, valid, seq) REFERENCES changes
+);
+
 ALTER TABLE events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE changes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE embeddings ENABLE ROW LEVEL SECURITY;
 CREATE POLICY own_tenant ON events USING (tenant = current_tenant());
 CREATE POLICY own_tenant ON changes USING (tenant = current_tenant());
+CREATE POLICY own_tenant ON embeddings USING (tenant = current_tenant());
 
-GRANT SELECT, INSERT ON events, changes TO pg2tdb_app;
+GRANT SELECT, INSERT ON events, changes, embeddings TO pg2tdb_app;
 
 -- API keys are stored as SHA-256 hashes; a key is shown once, by
 -- create_api_key. the app can only resolve a key, through api_key_tenant.

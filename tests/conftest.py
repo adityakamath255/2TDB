@@ -11,6 +11,7 @@ from psycopg import sql
 
 from py2tdb import Reader, Store, install
 from py2tdb.api import create_app
+from py2tdb.store import Embed
 
 # a Postgres server whose user may create databases, such as
 # `docker compose up db`
@@ -23,7 +24,7 @@ DATABASE = "pg2tdb_test"
 APP_PASSWORD = os.environ.get("PY2TDB_APP_PASSWORD", "pg2tdb_app")
 
 
-def embed(texts: Sequence[str]) -> list[list[float]]:
+def fake_embed(texts: Sequence[str]) -> list[list[float]]:
     """A stand-in for the model: texts sharing words are close."""
     vectors = []
     for text in texts:
@@ -32,6 +33,11 @@ def embed(texts: Sequence[str]) -> list[list[float]]:
             vector[zlib.crc32(word.encode()) % 383] += 1
         vectors.append(vector)
     return vectors
+
+
+@pytest.fixture
+def embed() -> Embed:
+    return fake_embed
 
 
 @pytest.fixture(scope="session")
@@ -90,7 +96,7 @@ def new_store(
     new_tenant: Callable[[], int], connect_app
 ) -> Callable[[], Store]:
     """Returns a Store for a fresh, empty tenant on its own connection."""
-    return lambda: Store(connect_app(), new_tenant(), embed)
+    return lambda: Store(connect_app(), new_tenant(), fake_embed)
 
 
 @pytest.fixture
@@ -100,16 +106,17 @@ def store(new_store) -> Store:
 
 @pytest.fixture
 def open_store(connect_app) -> Callable[[int], Store]:
-    return lambda tenant: Store(connect_app(), tenant, embed)
+    return lambda tenant: Store(connect_app(), tenant, fake_embed)
 
 
 @pytest.fixture
 def open_reader(connect_app) -> Callable[[int], Reader]:
-    return lambda tenant: Reader(connect_app(), tenant, embed)
+    return lambda tenant: Reader(connect_app(), tenant, fake_embed)
 
 
 @pytest.fixture(scope="session")
-def app(database: str) -> Iterator[TestClient]:
+def app_url(database: str) -> str:
+    """A connection string that logs in as pg2tdb_app, for create_app."""
     with psycopg.connect(database, autocommit=True) as owner:
         owner.execute(
             sql.SQL("ALTER ROLE pg2tdb_app LOGIN PASSWORD {}").format(
@@ -117,11 +124,12 @@ def app(database: str) -> Iterator[TestClient]:
             )
         )
     host = SERVER.split("@", 1)[1]
-    with TestClient(
-        create_app(
-            f"postgresql://pg2tdb_app:{APP_PASSWORD}@{host}/{DATABASE}", embed
-        )
-    ) as client:
+    return f"postgresql://pg2tdb_app:{APP_PASSWORD}@{host}/{DATABASE}"
+
+
+@pytest.fixture(scope="session")
+def app(app_url: str) -> Iterator[TestClient]:
+    with TestClient(create_app(app_url, fake_embed)) as client:
         yield client
 
 

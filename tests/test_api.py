@@ -231,6 +231,15 @@ def test_search_returns_facts_closest_first(app, new_key):
     )
 
 
+def test_search_answers_503_when_off(app_url, new_key):
+    with TestClient(create_app(app_url, embed=None)) as client:
+        response = client.get(
+            "/search", params={"q": "beagle"}, headers=auth(new_key())
+        )
+    assert response.status_code == 503
+    assert response.json() == {"detail": "search is off"}
+
+
 def test_only_the_configured_origin_may_read_from_a_browser():
     # preflight requests never reach the database, so none is configured
     client = TestClient(

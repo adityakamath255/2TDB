@@ -15,10 +15,12 @@ from py2tdb import (
     OutOfRange,
     RecordedAssertion,
     Removed,
+    SearchUnavailable,
     Store,
     Write,
 )
 from py2tdb.embedding import Embedder
+from py2tdb.store import embed_missing
 
 
 def ts(text: str) -> datetime:
@@ -328,8 +330,8 @@ def test_commit_rolls_back_all_writes_when_one_fails(
     new_tenant, connect_app, open_store
 ):
     tenant = new_tenant()
-    # a vector of the wrong size fails the insert into changes, which runs
-    # after the event's row is inserted
+    # a vector of the wrong size fails the insert into embeddings, which
+    # runs after the rows of the event and its changes are inserted
     broken = Store(
         connect_app(),
         tenant,
@@ -567,6 +569,34 @@ def test_search_ranks_only_the_facts_held_at_the_snapshot(store):
     assert store.at(1).search("beagle", limit=1) == {"pet": "a beagle"}
     with pytest.raises(InvalidInput):
         now.search("city", limit=0)
+
+
+def test_facts_committed_with_search_off_are_searchable_once_embedded(
+    new_tenant, connect_app, open_store, owner, embed
+):
+    tenant = new_tenant()
+    without = Store(connect_app(), tenant)
+    commit(without, Write.set("city", "Pune"), Write.set("pet", "a beagle"))
+    commit(without, Write.delete("pet"))
+
+    with pytest.raises(SearchUnavailable, match="search is off"):
+        without.latest().search("city")
+    store = open_store(tenant)
+    commit(store, Write.set("plan", "pro"))
+    # plan, the closest fact, has an embedding, but city's is missing
+    with pytest.raises(SearchUnavailable, match="no embedding"):
+        store.latest().search("plan", limit=1)
+
+    embed_missing(owner, embed)
+
+    [(embedded,)] = owner.execute(
+        "SELECT count(*) FROM embeddings WHERE tenant = %s", [tenant]
+    ).fetchall()
+    assert embedded == 3
+    assert embed_missing(owner, embed) == 0
+    assert store.latest().search("plan", limit=1) == {"plan": "pro"}
+    assert store.latest().search("city", limit=1) == {"city": "Pune"}
+    assert store.at(1).search("beagle", limit=1) == {"pet": "a beagle"}
 
 
 def test_the_embedding_model_fits_the_schema(new_tenant, connect_app):

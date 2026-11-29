@@ -20,7 +20,10 @@ services:
       retries: 15
 
   app:
-    build: .
+    build:
+      context: .
+      args:
+        SEARCH: ${PY2TDB_SEARCH:-on}
     restart: unless-stopped
     environment:
       PY2TDB_DATABASE_URL: postgresql://pg2tdb_app:${PY2TDB_APP_PASSWORD:-pg2tdb_app}@db/pg2tdb

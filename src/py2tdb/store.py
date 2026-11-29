@@ -22,6 +22,7 @@ from py2tdb.model import (
     OutOfRange,
     RecordedAssertion,
     Removed,
+    SearchUnavailable,
     Value,
     Write,
     aware,
@@ -30,6 +31,8 @@ from py2tdb.model import (
 )
 
 _KINDS = ("bool", "int", "float", "str")
+
+_EMBEDDING_BATCH = 256
 
 type Embed = Callable[[Sequence[str]], Sequence[Sequence[float]]]
 
@@ -55,6 +58,45 @@ def install(connection: psycopg.Connection) -> None:
     Run as the owner of an empty database.
     """
     connection.execute(files("py2tdb").joinpath("schema.sql").read_bytes())
+
+
+def embed_missing(connection: psycopg.Connection, embed: Embed) -> int:
+    """Embeds every fact, in every tenant, that has no embedding yet, and
+    returns how many it embedded.
+
+    Run as the database owner, in autocommit mode. Each batch commits on its
+    own, so an interrupted run keeps its progress, and rerunning is safe.
+    """
+    embedded = 0
+    while True:
+        with connection.transaction():
+            rows = connection.execute(t"""
+                SELECT c.tenant, c.key, c.valid, c.seq,
+                       c.kind, c.bool_value, c.int_value, c.float_value,
+                       c.str_value
+                FROM changes c
+                WHERE c.kind <> 'delete' AND NOT EXISTS (
+                    SELECT FROM embeddings e
+                    WHERE (e.tenant, e.key, e.valid, e.seq)
+                        = (c.tenant, c.key, c.valid, c.seq)
+                )
+                LIMIT {_EMBEDDING_BATCH}
+            """).fetchall()
+            if not rows:
+                return embedded
+            vectors = embed([_text(row[1], _value(row[4:])) for row in rows])
+            connection.cursor().executemany(
+                """
+                INSERT INTO embeddings (tenant, key, valid, seq, embedding)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT DO NOTHING
+                """,
+                [
+                    (*row[:4], _vector(vector))
+                    for row, vector in zip(rows, vectors, strict=True)
+                ],
+            )
+        embedded += len(rows)
 
 
 def _encode(
@@ -127,11 +169,14 @@ class Reader:
     The connection must be in autocommit mode; each call runs in its own
     read-only transaction, and calls from several threads take turns. embed
     turns text into vectors for search, and must be the model that embedded
-    the stored facts.
+    the stored facts; without it, search is off.
     """
 
     def __init__(
-        self, connection: psycopg.Connection, tenant: int, embed: Embed
+        self,
+        connection: psycopg.Connection,
+        tenant: int,
+        embed: Embed | None = None,
     ) -> None:
         if not connection.autocommit:
             raise ValueError("the connection must be in autocommit mode")
@@ -277,7 +322,8 @@ class Store(Reader):
 
         Writes without a valid time take effect at the commit time. When
         several writes share a key and valid time, the last one wins. Raises
-        EmptyCommit for no writes, before touching the database.
+        EmptyCommit for no writes, before touching the database. With search
+        on, also records each new fact's embedding.
 
         If this tenant already committed under idempotency_key, returns that
         event and records nothing, or raises IdempotencyKeyReused if that
@@ -291,15 +337,21 @@ class Store(Reader):
         if idempotency_key is not None:
             check_idempotency_key(idempotency_key)
             request_hash = _request_hash(source, writes)
-        vectors = iter(
-            self._embed(
-                [_text(w.key, w.value) for w in writes if w.value is not None]
+        vectors: list[str | None] = [None] * len(writes)
+        if self._embed is not None:
+            embedded = iter(
+                self._embed(
+                    [
+                        _text(w.key, w.value)
+                        for w in writes
+                        if w.value is not None
+                    ]
+                )
             )
-        )
-        embedded = [
-            (write, None if write.value is None else _vector(next(vectors)))
-            for write in writes
-        ]
+            vectors = [
+                None if w.value is None else _vector(next(embedded))
+                for w in writes
+            ]
         with self._transaction(read_only=False) as db:
             db.execute(t"SELECT pg_advisory_xact_lock({self.tenant}::bigint)")
             # under the lock, so a concurrent retry waits for the first
@@ -330,18 +382,29 @@ class Store(Reader):
                     if write.valid_from is None
                     else write.valid_from,
                 ): (write.value, vector)
-                for write, vector in embedded
+                for write, vector in zip(writes, vectors, strict=True)
             }
             db.cursor().executemany(
                 """
                 INSERT INTO changes
                     (seq, key, valid, kind, bool_value, int_value, float_value,
-                     str_value, embedding)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                     str_value)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 [
-                    (event_id, key, valid, *_encode(value), vector)
-                    for (key, valid), (value, vector) in last_writes.items()
+                    (event_id, key, valid, *_encode(value))
+                    for (key, valid), (value, _) in last_writes.items()
+                ],
+            )
+            db.cursor().executemany(
+                """
+                INSERT INTO embeddings (seq, key, valid, embedding)
+                VALUES (%s, %s, %s, %s)
+                """,
+                [
+                    (event_id, key, valid, vector)
+                    for (key, valid), (_, vector) in last_writes.items()
+                    if vector is not None
                 ],
             )
         return event_id
@@ -406,8 +469,7 @@ class Snapshot:
         """The assertion deciding each key here, deletions included."""
         return t"""
             {_KEYS:q}
-            SELECT w.key, w.kind, w.bool_value, w.int_value, w.float_value,
-                   w.str_value, w.embedding
+            SELECT w.*
             FROM keys CROSS JOIN LATERAL ({self._winner(t"keys.key"):q}) AS w
         """
 
@@ -423,19 +485,36 @@ class Snapshot:
         return {key: _value(columns) for key, *columns in rows}
 
     def search(self, text: str, limit: int = 5) -> dict[str, Value]:
-        """Returns up to limit values held here, most similar to text first."""
+        """Returns up to limit values held here, most similar to text first.
+
+        Raises SearchUnavailable if search is off, or if a fact held here
+        has no embedding.
+        """
         if limit < 1:
             raise InvalidInput(f"limit must be positive, got {limit}")
-        (query,) = self.reader._embed([text])
+        embed = self.reader._embed
+        if embed is None:
+            raise SearchUnavailable("search is off")
+        (query,) = embed([text])
         with self.reader._transaction() as db:
+            # a fact without an embedding sorts first, so if there is one,
+            # the first row shows it
             rows = db.execute(t"""
-                SELECT key, kind, bool_value, int_value, float_value, str_value
+                SELECT w.key, e.embedding IS NULL, w.kind, w.bool_value,
+                       w.int_value, w.float_value, w.str_value
                 FROM ({self._winners():q}) AS w
-                WHERE kind <> 'delete'
-                ORDER BY embedding <=> {_vector(query)}::vector, key
+                    LEFT JOIN embeddings e USING (tenant, key, valid, seq)
+                WHERE w.kind <> 'delete'
+                ORDER BY e.embedding <=> {_vector(query)}::vector NULLS FIRST,
+                         w.key
                 LIMIT {limit}
             """).fetchall()
-        return {key: _value(columns) for key, *columns in rows}
+        if rows and rows[0][1]:
+            raise SearchUnavailable(
+                "some facts have no embedding yet; run "
+                "`python -m py2tdb.embedding` to embed them"
+            )
+        return {key: _value(columns) for key, _, *columns in rows}
 
     def changepoints(self) -> list[datetime]:
         """Returns every valid time when some key changes, as of event_id."""
