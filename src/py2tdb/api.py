@@ -115,7 +115,7 @@ class CommitIn(BaseModel, extra="forbid"):
 @dataclass(frozen=True)
 class SnapshotOut:
     event: int | None
-    valid_at: datetime | None
+    valid_at: datetime
 
     @classmethod
     def of(cls, snapshot: Snapshot) -> SnapshotOut:

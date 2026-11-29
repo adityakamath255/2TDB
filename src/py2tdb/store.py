@@ -401,19 +401,15 @@ class Snapshot:
     """The store at one point on each time axis.
 
     event_id is the last event included (None: before the first event).
-    valid_through is the valid time read at (None: unbounded, so scheduled
-    changes count).
+    valid_through is the valid time read at.
     """
 
     reader: Reader
     event_id: int | None
-    valid_through: datetime | None
+    valid_through: datetime
 
     def valid_at(self, time: datetime) -> Snapshot:
         return replace(self, valid_through=aware(time))
-
-    def valid_unbounded(self) -> Snapshot:
-        return replace(self, valid_through=None)
 
     def _winner(self, key: Template) -> Template:
         """The assertion deciding the key here, deletions included, as a
@@ -422,9 +418,7 @@ class Snapshot:
         return t"""
             SELECT * FROM changes
             WHERE key = {key:q}
-              AND valid <= coalesce(
-                  {self.valid_through}::timestamptz, 'infinity'
-              )
+              AND valid <= {self.valid_through}
               AND seq <= coalesce({self.event_id}::bigint, 0)
             ORDER BY valid DESC, seq DESC
             LIMIT 1

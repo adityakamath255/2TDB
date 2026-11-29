@@ -91,8 +91,6 @@ def test_scheduled_changes_wait_for_their_valid_time(store):
     now = store.latest()
     assert now.get("price") == 3
     assert now.valid_at(future).get("price") == 4
-    assert now.valid_unbounded().get("price") == 4
-    assert now.valid_unbounded().valid_through is None
     assert now.state() == {"price": 3}
 
 
@@ -227,7 +225,6 @@ def test_a_snapshot_reports_its_coordinates(store):
 
     assert snapshot.event_id == 1
     assert snapshot.valid_at(valid).valid_through == valid
-    assert snapshot.valid_unbounded().valid_through is None
 
 
 def test_held_snapshots_stay_fixed_across_connections(store, open_reader):
