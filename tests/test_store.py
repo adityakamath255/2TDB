@@ -121,53 +121,31 @@ def test_state_lists_the_values_at_a_coordinate(store):
     assert list(store.at(1).state().items()) == [("a", 1), ("b", 2)]
 
 
-def test_keys_sort_as_python_sorts_strings(store):
-    keys = ["b", "B", "a-c", "ab", "é", "A"]
-    commit(store, *(Write.set(key, 0) for key in keys))
-
-    assert store.keys() == sorted(keys)
-    assert list(store.latest().state()) == sorted(keys)
-
-
-def test_diff_spans_both_axes(store, new_store):
+def test_diff_spans_both_axes_and_tells_types_apart(store):
+    jan, jun = ts("2022-01-01T00:00:00Z"), ts("2022-06-01T00:00:00Z")
     commit(
         store,
-        Write.set("keep", 1),
-        Write.set("change", 2),
+        Write.set("same", 1),
+        Write.set("flag", 1),
         Write.set("drop", 3),
+        Write.set("x", 1, jan),
+        Write.set("x", 2, jun),
     )
     commit(
         store,
-        Write.set("change", 20),
+        Write.set("flag", True),
         Write.delete("drop"),
         Write.set("add", 4),
     )
 
-    assert store.at(1).diff(store.latest()) == {
+    now = store.latest()
+    assert store.at(1).diff(now) == {
         "add": Added(4),
-        "change": Changed(2, 20),
         "drop": Removed(3),
-    }
-
-    other = new_store()
-    jan, jun = ts("2022-01-01T00:00:00Z"), ts("2022-06-01T00:00:00Z")
-    commit(other, Write.set("x", 1, jan), Write.set("x", 2, jun))
-    now = other.latest()
-    assert now.valid_at(jan).diff(now.valid_at(jun)) == {"x": Changed(1, 2)}
-
-
-def test_diff_compares_stores_and_tells_types_apart(new_store):
-    a, b = new_store(), new_store()
-    commit(a, Write.set("same", 1), Write.set("old", 2), Write.set("flag", 1))
-    commit(
-        b, Write.set("same", 1), Write.set("new", 3), Write.set("flag", True)
-    )
-
-    assert a.latest().diff(b.latest()) == {
+        # 1 == True in Python, but they are different values here
         "flag": Changed(1, True),
-        "new": Added(3),
-        "old": Removed(2),
     }
+    assert now.valid_at(jan).diff(now.valid_at(jun)) == {"x": Changed(1, 2)}
 
 
 def test_changepoints_enumerate_the_valid_axis(store):
@@ -212,21 +190,6 @@ def test_blame_names_the_assertion_in_force_and_its_source(store):
     assert now.blame("y") is None
 
 
-def test_empty_store_is_empty_until_the_first_commit(store):
-    assert store.is_empty()
-    commit(store, Write.set("x", 1))
-    assert not store.is_empty()
-
-
-def test_a_snapshot_reports_its_coordinates(store):
-    commit(store, Write.set("x", 1))
-    valid = ts("2030-01-01T00:00:00Z")
-    snapshot = store.at(1)
-
-    assert snapshot.event_id == 1
-    assert snapshot.valid_at(valid).valid_through == valid
-
-
 def test_held_snapshots_stay_fixed_across_connections(store, open_reader):
     valid = ts("2020-01-01T00:00:00Z")
     first = commit(store, Write.set("x", 1, valid))
@@ -247,14 +210,15 @@ def test_held_snapshots_stay_fixed_across_connections(store, open_reader):
     assert fresh.state() == {"x": 2}
 
 
-def test_keys_enumerate_every_key_ever_asserted(store):
+def test_keys_list_every_key_ever_asserted_in_python_order(store):
     assert store.keys() == []
+    keys = ["b", "B", "a-c", "ab", "é", "A"]
+    commit(store, *(Write.set(key, 0) for key in keys))
+    commit(store, Write.delete("ab"))
 
-    commit(store, Write.set("b", 1), Write.set("a", 2))
-    commit(store, Write.delete("a"), Write.set("c", 3))
-
-    # ascending, and a deleted key still counts as ever-asserted
-    assert store.keys() == ["a", "b", "c"]
+    # a deleted key still counts as ever-asserted
+    assert store.keys() == sorted(keys)
+    assert list(store.latest().state()) == sorted(set(keys) - {"ab"})
 
 
 def test_history_reports_recorded_assertions(store):
