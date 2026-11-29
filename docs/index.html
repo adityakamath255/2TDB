@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>2TDB demo</title>
     <meta name="description"
-      content="A bitemporal key-value store holding one customer's memory as a support agent recorded it. Pick a point in valid time and event time and query the live API.">
+      content="A bitemporal key-value store holding one customer's memory as a support agent recorded it. Follow one fact through a correction, then query the live API at any point.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -22,11 +22,8 @@
       --accent: #2456c7;
       --accent-soft: #e4ebfa;
       --mark: #1c1d1f;
-      --v0: #c9d8f5;
-      --v1: #f3dcae;
-      --v2: #dccff0;
-      --v3: #bfe3df;
-      --v4: #f2cfd9;
+      --band-a: #ecece6;
+      --band-b: #dcddd6;
       --code-bg: #f0f0eb;
       color-scheme: light;
     }
@@ -41,11 +38,8 @@
         --accent: #8fb0f5;
         --accent-soft: #24304a;
         --mark: #f2f2ee;
-        --v0: #2b4170;
-        --v1: #5e4a22;
-        --v2: #47396a;
-        --v3: #24504c;
-        --v4: #5c3341;
+        --band-a: #2a2c30;
+        --band-b: #36383d;
         --code-bg: #232428;
         color-scheme: dark;
       }
@@ -73,7 +67,7 @@
     :focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
-      border-radius: 3px;
+      border-radius: 4px;
     }
     code,
     .mono {
@@ -83,7 +77,7 @@
     .wrap {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 40px 24px 64px;
+      padding: 32px 24px 64px;
     }
 
     header {
@@ -93,42 +87,159 @@
       align-items: baseline;
       justify-content: space-between;
     }
-    h1 {
+    .brand {
       margin: 0;
-      font-size: 1.75rem;
+      font-size: 1.125rem;
       font-weight: 600;
-      letter-spacing: -0.01em;
     }
     header nav {
       display: flex;
       gap: 20px;
       font-size: 0.93rem;
     }
-    .lede {
-      max-width: 70ch;
-      margin: 14px 0 0;
-      color: var(--muted);
+
+    .hero {
+      margin-top: 48px;
     }
-    .lede strong {
-      color: var(--text);
+    h1 {
+      margin: 0;
+      max-width: 24em;
+      font-size: 2rem;
       font-weight: 500;
+      line-height: 1.2;
+    }
+    .lede {
+      max-width: 68ch;
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 1.0625rem;
     }
 
+    h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 500;
+    }
+    h3 {
+      margin: 0 0 8px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .intro {
+      max-width: 68ch;
+      margin: 8px 0 0;
+      color: var(--muted);
+    }
+
+    /* the signature: a message ID wherever an answer cites its source */
+    .msg {
+      display: inline-block;
+      padding: 0 6px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--code-bg);
+      font: 400 0.8rem/1.6 "IBM Plex Mono", monospace;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .story {
+      margin-top: 48px;
+    }
+    .ledger {
+      list-style: none;
+      margin: 20px 0 0;
+      padding: 0;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .entry {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr) minmax(0, 320px);
+      gap: 24px;
+      padding: 20px 24px;
+    }
+    .entry + .entry {
+      border-top: 1px solid var(--grid);
+    }
+    .when {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+    .said blockquote {
+      margin: 0;
+      font-size: 1rem;
+    }
+    .recorded {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .asks {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    button.ask {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font: 400 0.875rem/1.4 "IBM Plex Sans", sans-serif;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.ask:hover {
+      border-color: var(--muted);
+    }
+    button.ask[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .ask .q {
+      color: var(--muted);
+    }
+    .ask[aria-pressed="true"] .q {
+      color: var(--text);
+    }
+    .ask .a {
+      font: 500 1.125rem/1.2 "IBM Plex Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .ask-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .explore {
+      margin-top: 64px;
+    }
     .layout {
       display: grid;
       grid-template-columns: 200px minmax(0, 1fr);
       gap: 32px;
-      margin-top: 36px;
+      margin-top: 20px;
     }
-    h2 {
-      font-size: 0.8rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+    .keys-note {
+      margin: 0 0 8px;
       color: var(--muted);
-      margin: 0 0 10px;
+      font-size: 0.8rem;
     }
-
     .keys {
       list-style: none;
       margin: 0;
@@ -139,10 +250,12 @@
       box-sizing: border-box;
       display: flex;
       width: 100%;
+      min-height: 32px;
+      align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 5px 10px;
-      border-radius: 5px;
+      padding: 4px 8px;
+      border-radius: 8px;
       cursor: pointer;
       font-size: 0.92rem;
     }
@@ -160,7 +273,7 @@
     }
     .keys .tag {
       color: var(--muted);
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 400;
     }
 
@@ -171,20 +284,33 @@
       gap: 4px 16px;
       align-items: baseline;
     }
-    .chart-head h2 {
+    .chart-head h3 {
       margin: 0;
+      color: var(--text);
+      font-size: 1rem;
     }
     .hint {
       color: var(--muted);
       font-size: 0.85rem;
       margin: 0;
     }
+    kbd {
+      display: inline-block;
+      min-width: 20px;
+      padding: 0 4px;
+      border: 1px solid var(--line);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      background: var(--surface);
+      font: 400 0.8rem/1.4 "IBM Plex Sans", sans-serif;
+      text-align: center;
+    }
     figure {
-      margin: 10px 0 0;
+      margin: 8px 0 0;
       background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 12px 12px 6px;
+      border-radius: 12px;
+      padding: 12px 12px 8px;
     }
     svg.plane {
       display: block;
@@ -205,6 +331,11 @@
     .plane .seg text {
       fill: var(--text);
       font-size: 12px;
+    }
+    .plane .seg.on rect {
+      fill: var(--accent-soft);
+      stroke: var(--accent);
+      stroke-width: 1.5;
     }
     .plane .gridline {
       stroke: var(--grid);
@@ -239,35 +370,46 @@
       stroke: var(--mark);
       stroke-width: 2;
     }
+    .plane .row-msg {
+      fill: var(--text);
+    }
     figcaption {
       display: flex;
-      gap: 8px;
-      align-items: baseline;
-      margin: 8px 0 4px;
+      flex-wrap: wrap;
+      gap: 4px 24px;
+      margin: 8px 4px 4px;
       color: var(--muted);
       font-size: 0.85rem;
     }
+    figcaption span {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
     figcaption svg {
       flex: none;
-      align-self: flex-start;
-      margin-top: 0.3em;
+      align-self: center;
     }
     figcaption line {
       stroke: var(--mark);
       stroke-width: 2;
     }
+    figcaption circle {
+      fill: var(--mark);
+    }
 
     .answer {
       margin-top: 24px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
       gap: 24px;
+      align-items: start;
     }
     .panel {
       background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 16px 18px;
+      border-radius: 12px;
+      padding: 20px;
       min-width: 0;
     }
     .request {
@@ -289,8 +431,8 @@
       color: var(--text);
       background: var(--bg);
       border: 1px solid var(--line);
-      border-radius: 5px;
-      padding: 4px 10px;
+      border-radius: 8px;
+      padding: 4px 12px;
       cursor: pointer;
       white-space: nowrap;
     }
@@ -299,9 +441,10 @@
     }
     .value {
       font-family: "IBM Plex Mono", monospace;
-      font-size: 1.5rem;
+      font-size: 1.75rem;
       font-weight: 500;
-      margin: 14px 0 4px;
+      line-height: 1.2;
+      margin: 16px 0 4px;
       word-break: break-word;
     }
     .value.long {
@@ -320,11 +463,11 @@
       margin: 0;
       font-size: 0.92rem;
     }
-    blockquote {
+    .answer blockquote {
       margin: 12px 0 0;
-      padding: 10px 14px;
+      padding: 12px 16px;
       background: var(--code-bg);
-      border-radius: 6px;
+      border-radius: 8px;
       font-size: 0.93rem;
     }
     blockquote footer {
@@ -333,7 +476,7 @@
       margin-top: 4px;
     }
     details {
-      margin-top: 14px;
+      margin-top: 16px;
     }
     summary {
       cursor: pointer;
@@ -344,7 +487,7 @@
       margin: 8px 0 0;
       padding: 12px;
       background: var(--code-bg);
-      border-radius: 6px;
+      border-radius: 8px;
       overflow-x: auto;
       font: 0.8rem/1.5 "IBM Plex Mono", monospace;
     }
@@ -359,11 +502,11 @@
       text-align: left;
       font-weight: 500;
       color: var(--muted);
-      padding: 0 8px 6px 0;
+      padding: 0 8px 8px 0;
       border-bottom: 1px solid var(--line);
     }
     td {
-      padding: 7px 8px 7px 0;
+      padding: 8px 8px 8px 0;
       border-bottom: 1px solid var(--grid);
       vertical-align: top;
     }
@@ -375,7 +518,7 @@
     }
     tr.decides td:first-child {
       border-radius: 4px 0 0 4px;
-      padding-left: 6px;
+      padding-left: 8px;
     }
     tr.decides td:last-child {
       border-radius: 0 4px 4px 0;
@@ -391,9 +534,9 @@
 
     .error {
       margin-top: 24px;
-      padding: 14px 18px;
+      padding: 16px 20px;
       border: 1px solid var(--line);
-      border-radius: 8px;
+      border-radius: 12px;
       background: var(--surface);
     }
     .loading {
@@ -408,10 +551,19 @@
       max-width: 80ch;
     }
     .foot p {
-      margin: 0 0 6px;
+      margin: 0 0 8px;
     }
 
     @media (max-width: 860px) {
+      .entry {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      .when {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 8px;
+      }
       .layout {
         grid-template-columns: minmax(0, 1fr);
         gap: 20px;
@@ -436,6 +588,15 @@
       .wrap {
         padding: 24px 16px 48px;
       }
+      .hero {
+        margin-top: 32px;
+      }
+      h1 {
+        font-size: 1.625rem;
+      }
+      .entry {
+        padding: 16px;
+      }
       .request {
         flex-direction: column;
       }
@@ -445,81 +606,111 @@
   <body>
     <div class="wrap">
       <header>
-        <h1>2TDB</h1>
+        <p class="brand">2TDB</p>
         <nav>
           <a
             href="https://github.com/adityakamath255/2TDB">Source on GitHub</a>
           <a href="https://2tdb.duckdns.org/docs">API reference</a>
         </nav>
       </header>
-      <p class="lede">
-    2TDB is a bitemporal key-value store. Below is the memory a support agent on Claude Haiku built from one customer's 26 messages, January to October 2026.
-    Each fact has two times: <strong>when it was true</strong> (across) and <strong>which event recorded it</strong> (up). A correction adds a band above and leaves the old answer below it, so you can ask both what was true on a date and what the store believed after any message.
-    Click the chart to query the live API at that point.
-  </p>
 
-      <div class="layout">
-        <section aria-labelledby="keys-h">
-          <h2 id="keys-h">Keys</h2>
-          <ul class="keys" id="keys">
-            <li class="loading">Loading…</li>
-          </ul>
-        </section>
-
-        <section aria-labelledby="chart-h" id="main">
-          <div class="chart-head">
-            <h2 id="chart-h">Value of <code id="key-name">…</code></h2>
-            <p
-              class="hint">Click the chart to pick a point; then ← → move it a week and ↑ ↓ one event.</p>
-          </div>
-          <figure>
-            <svg class="plane" id="plane" tabindex="0" role="img"
-              aria-describedby="answer-text"></svg>
-            <figcaption>
-              <svg width="6" height="14" aria-hidden="true">
-                <line x1="3" x2="3" y1="0" y2="14" />
-              </svg>
-              <span>Each row's mark is when the customer sent the message that
-                started it. A value beginning left of its mark was reported
-                late (back-dated); one beginning right of it was announced
-                ahead (scheduled). Commit times are when the demo was seeded,
-                so the chart shows message dates instead.</span>
-            </figcaption>
-          </figure>
-
-          <div class="answer">
-            <div class="panel" id="answer-panel" aria-live="polite">
-              <div class="request">
-                <code id="request"></code>
-                <button class="copy" id="copy"
-                  type="button">Copy as curl</button>
-              </div>
-              <div id="answer-text"></div>
-              <details>
-                <summary>Response JSON</summary>
-                <pre id="json"></pre>
-              </details>
-            </div>
-            <div class="panel">
-              <h2>Every assertion for this key</h2>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Event</th>
-                    <th>Valid from</th>
-                    <th>Value</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="history"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
+      <div class="hero">
+        <h1>An agent's memory that keeps every version of a fact, and the
+          message behind it</h1>
+        <p class="lede">2TDB is a key-value store that records two times for
+          every fact: when it was true, and when the store learned it. Here a
+          support agent on Claude Haiku recorded one customer's 26 messages,
+          January to October 2026. A correction adds to the history instead
+          of overwriting it, so you can still ask what the store believed
+          before it.</p>
       </div>
 
+      <section class="story" id="story" aria-labelledby="story-h" hidden>
+        <h2 id="story-h">One fact through a correction</h2>
+        <p class="intro">Three messages mention how many seats the customer
+          has. Each answer on the right comes from the live API; select one to
+          see it on the chart below.</p>
+        <ol class="ledger" id="ledger"></ol>
+      </section>
+
+      <section class="explore" aria-labelledby="explore-h">
+        <h2 id="explore-h">Every fact</h2>
+        <p class="intro">Each row of the chart is what the store knew after a
+          message, newest at the top. Left to right is when each value was
+          true. Click any point to ask the API what the store said there.</p>
+
+        <div class="layout">
+          <section aria-labelledby="keys-h">
+            <h3 id="keys-h">Facts</h3>
+            <p class="keys-note">Corrected: a later message fixed a value.
+              Changed: the value moved on.</p>
+            <ul class="keys" id="keys">
+              <li class="loading">Loading…</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="chart-h" id="main">
+            <div class="chart-head">
+              <h3 id="chart-h"><code id="key-name">…</code> over time</h3>
+              <p class="hint">Click to pick a point, then <kbd>←</kbd>
+                <kbd>→</kbd> move a week and <kbd>↑</kbd> <kbd>↓</kbd>
+                one message.</p>
+            </div>
+            <figure>
+              <svg class="plane" id="plane" tabindex="0" role="img"
+                aria-describedby="answer-text"></svg>
+              <figcaption>
+                <span>
+                  <svg width="6" height="14" aria-hidden="true">
+                    <line x1="3" x2="3" y1="0" y2="14" />
+                  </svg>
+                  When that row's message was sent: a value starting before it
+                  was back-dated, one starting after it was scheduled
+                </span>
+                <span>
+                  <svg width="10" height="10" aria-hidden="true">
+                    <circle cx="5" cy="5" r="4" />
+                  </svg>
+                  The point you're asking about
+                </span>
+              </figcaption>
+            </figure>
+
+            <div class="answer">
+              <div class="panel" id="answer-panel" aria-live="polite">
+                <h3>Answer from the API</h3>
+                <div class="request">
+                  <code id="request"></code>
+                  <button class="copy" id="copy"
+                    type="button">Copy as curl</button>
+                </div>
+                <div id="answer-text"></div>
+                <details>
+                  <summary>Response JSON</summary>
+                  <pre id="json"></pre>
+                </details>
+              </div>
+              <div class="panel">
+                <h3>Everything recorded for <code id="history-key">…</code></h3>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Message</th>
+                      <th>True from</th>
+                      <th>Value</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="history"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
       <div class="foot">
-        <p>The page reads with a public key that can't commit. Event numbers count the store's commits; the agent committed once for each message with something to record, so 24 events came from 26 messages. Valid times follow the messages' dates, and the events were committed on 27 November 2026.</p>
+        <p>The page reads with a public key that can't commit. Event numbers count the store's commits; the agent committed once for each message with something to record, so 24 events came from 26 messages. Valid times follow the messages' dates. The events were all committed on 27 November 2026, when the demo was seeded, so the chart places its rows by the messages' dates instead.</p>
         <p>The company is fictional, and its email address and phone numbers reach no one. The store runs on one small server, so the page may be slow to answer.</p>
       </div>
     </div>
@@ -532,8 +723,8 @@
       "2tdb_6a596f0e533c047d5e5828f6de4c398934073dd02a8c2f84ee7851a603b21f10";
     const X0 = Date.UTC(2026, 0, 1), X1 = Date.UTC(2027, 0, 1);
     const DAY = 86400000;
-    let W = 760, H = 330;
-    const L = 96, R = 12, T = 12, B = 30;
+    let W = 760, H = 340;
+    const L = 96, R = 12, T = 28, B = 30;
 
     const state = {
       histories: {},
@@ -573,6 +764,18 @@
     // a null value is a deletion
     const show = (v) =>
       v === null ? "deleted" : typeof v === "string" ? v : JSON.stringify(v);
+    const chip = (source) => {
+      const span = document.createElement("span");
+      span.className = "msg";
+      span.textContent = source;
+      return span;
+    };
+    const html = (tag, attrs, ...children) => {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      node.append(...children);
+      return node;
+    };
 
     // the store's rule, for drawing only: the assertion with the latest valid
     // time not after t wins, and among equal valid times the latest event
@@ -629,8 +832,11 @@
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       svg.replaceChildren();
       const history = state.histories[state.key];
-      const values = [...new Set(history.map((a) => show(a.assertion.value)))];
 
+      svg.append(
+        el("text", { x: L - 8, y: 14, "text-anchor": "end" }, "known after ↑"),
+        el("text", { x: W - R, y: 14, "text-anchor": "end" }, "true on →"),
+      );
       for (let m = 0; m <= 12; m++) {
         const x = xOf(Date.UTC(2026, m, 1));
         svg.append(
@@ -654,18 +860,25 @@
       const h = rowHeight(bands.length);
       bands.forEach((row, i) => {
         const y1 = T + (bands.length - 1 - i) * h, y2 = y1 + h;
+        const mid = (y1 + y2) / 2;
+        const selected = row.from <= state.event && state.event <= row.to;
+        let drawn = 0;
         for (const seg of segments(history, row.from)) {
-          const g = el("g", { class: "seg" });
+          if (seg.assertion.assertion.value === null) continue;
           const x1 = xOf(seg.from), x2 = xOf(seg.to);
           const label = show(seg.assertion.assertion.value);
-          if (seg.assertion.assertion.value === null) continue;
+          const on = selected && seg.from <= state.validAt &&
+            state.validAt < seg.to;
+          const g = el("g", { class: on ? "seg on" : "seg" });
           g.append(
             el("rect", {
               x: x1,
               y: y1,
               width: Math.max(0, x2 - x1),
               height: h,
-              fill: `var(--v${values.indexOf(label) % 5})`,
+              // neighbouring segments alternate two neutral steps; the
+              // segment at the selected point takes the accent
+              fill: `var(--band-${drawn % 2 ? "b" : "a"})`,
             }),
           );
           g.append(
@@ -681,34 +894,48 @@
             g.append(el("text", { x: x1 + 6, y: y2 - 8 }, label));
           }
           svg.append(g);
+          drawn++;
+        }
+        if (drawn === 0) {
+          svg.append(
+            el("text", { x: L + 8, y: mid + 4 }, "nothing recorded yet"),
+          );
         }
         svg.append(
           el("line", { class: "axis", x1: L, x2: W - R, y1: y2, y2: y2 }),
         );
         const starter = history.find((a) => a.event_id === row.from);
         const message = starter && state.messages[starter.source];
-        const mid = (y1 + y2) / 2;
-        svg.append(
-          el(
-            "text",
-            { x: L - 8, y: message ? mid - 2 : mid + 4, "text-anchor": "end" },
-            row.to > row.from
-              ? `events ${row.from}–${row.to}`
-              : `event ${row.from}`,
-          ),
-        );
         if (message) {
           const sent = Date.parse(message.sent_at);
           svg.append(
             el(
               "text",
+              {
+                class: "row-msg",
+                x: L - 8,
+                y: mid - 2,
+                "text-anchor": "end",
+              },
+              starter.source,
+            ),
+            el(
+              "text",
               { x: L - 8, y: mid + 12, "text-anchor": "end" },
-              `sent ${fmtDay(sent)}`,
+              fmtDay(sent),
             ),
           );
           const x = xOf(sent);
           svg.append(
             el("line", { class: "sent", x1: x, x2: x, y1: y1 + 4, y2: mid }),
+          );
+        } else {
+          svg.append(
+            el(
+              "text",
+              { x: L - 8, y: mid + 4, "text-anchor": "end" },
+              starter ? `event ${row.from}` : `before ${history[0].source}`,
+            ),
           );
         }
       });
@@ -742,29 +969,27 @@
       const history = state.histories[state.key];
       const corrected = corrections(history);
       $("history").replaceChildren(...history.map((a) => {
-        const tr = document.createElement("tr");
         const decides = a.event_id === decidingEvent;
-        if (decides) tr.className = "decides";
         const status = decides
           ? "answers your query"
           : a.event_id > state.event
-          ? `not yet known at event ${state.event}`
+          ? "not yet known at that point"
           : corrected.has(a.event_id)
           ? `corrected by event ${corrected.get(a.event_id)}`
           : "";
-        for (
-          const [text, cls] of [
-            [`${a.event_id} · ${a.source}`, "mono"],
-            [fmtDate(Date.parse(a.assertion.valid_from)), "mono"],
-            [show(a.assertion.value), ""],
-            [status, "status"],
-          ]
-        ) {
-          const td = document.createElement("td");
-          td.textContent = text;
-          if (cls) td.className = cls;
-          tr.append(td);
-        }
+        const tr = html(
+          "tr",
+          decides ? { class: "decides" } : {},
+          html("td", { class: "mono" }, chip(a.source)),
+          html(
+            "td",
+            { class: "mono" },
+            fmtDate(Date.parse(a.assertion.valid_from)),
+          ),
+          html("td", {}, show(a.assertion.value)),
+          html("td", { class: "status" }, status),
+        );
+        tr.title = `event ${a.event_id}`;
         return tr;
       }));
     }
@@ -777,9 +1002,7 @@
 
     let pending = 0;
     async function query() {
-      const verb = document.createElement("span");
-      verb.className = "verb";
-      verb.textContent = "GET ";
+      const verb = html("span", { class: "verb" }, "GET ");
       const path = decodeURIComponent(url("/blame", params())).replace(API, "");
       $("request").replaceChildren(
         verb,
@@ -813,35 +1036,48 @@
       const a = body.assertion;
       const out = $("answer-text");
       out.replaceChildren();
-      const value = document.createElement("p");
       const text = a ? show(a.assertion.value) : "no value";
-      value.className = !a
-        ? "value none"
-        : text.length > 24
-        ? "value long"
-        : "value";
-      value.textContent = text;
-      out.append(value);
-      const because = document.createElement("p");
-      because.className = "because";
-      because.textContent = a
-        ? `Valid from ${
-          fmtDate(Date.parse(a.assertion.valid_from))
-        }, recorded by event ${a.event_id} from ${a.source}.`
-        : `After event ${state.event}, the store had nothing for ${state.key} valid on ${
-          fmtDate(state.validAt)
-        }.`;
-      out.append(because);
+      out.append(
+        html(
+          "p",
+          {
+            class: !a ? "value none" : text.length > 24 ? "value long" : "value",
+          },
+          text,
+        ),
+      );
+      out.append(
+        a
+          ? html(
+            "p",
+            { class: "because" },
+            `True from ${
+              fmtDate(Date.parse(a.assertion.valid_from))
+            }, recorded by event ${a.event_id} from `,
+            chip(a.source),
+          )
+          : html(
+            "p",
+            { class: "because" },
+            `After event ${state.event}, the store had nothing for ${state.key} valid on ${
+              fmtDate(state.validAt)
+            }.`,
+          ),
+      );
       const message = a && state.messages[a.source];
       if (message) {
-        const quote = document.createElement("blockquote");
-        quote.textContent = message.text;
-        const foot = document.createElement("footer");
-        foot.textContent = `${a.source}, sent ${
-          fmtDate(Date.parse(message.sent_at))
-        }`;
-        quote.append(foot);
-        out.append(quote);
+        out.append(
+          html(
+            "blockquote",
+            {},
+            message.text,
+            html(
+              "footer",
+              {},
+              `${a.source}, sent ${fmtDate(Date.parse(message.sent_at))}`,
+            ),
+          ),
+        );
       }
       drawHistory(a?.event_id);
     }
@@ -849,22 +1085,127 @@
     function select(key) {
       state.key = key;
       $("key-name").textContent = key;
+      $("history-key").textContent = key;
       for (const b of document.querySelectorAll(".keys button")) {
         b.setAttribute("aria-pressed", String(b.dataset.key === key));
       }
       query();
     }
 
+    function pressAsk(chosen) {
+      for (const b of document.querySelectorAll("button.ask")) {
+        b.setAttribute("aria-pressed", String(b === chosen));
+      }
+    }
+
     function move(event, validAt) {
       state.event = Math.max(1, Math.min(state.lastEvent, event));
       state.validAt = Math.max(X0, Math.min(X1 - DAY, validAt));
+      pressAsk(null);
       query();
+    }
+
+    // the story follows seats through msg-04, msg-11 and msg-12, and stays
+    // hidden unless the seeded history has that shape
+    function story() {
+      const history = state.histories.seats ?? [];
+      const by = (source) => history.find((a) => a.source === source);
+      const [first, grew, fixed] = ["msg-04", "msg-11", "msg-12"].map(by);
+      if (
+        !first || !grew || !fixed ||
+        fixed.assertion.valid_from !== grew.assertion.valid_from
+      ) return;
+      const value = (a) => show(a.assertion.value);
+      const from = (a) => fmtDay(Date.parse(a.assertion.valid_from));
+      const mar = Date.UTC(2026, 2, 1), jun = Date.UTC(2026, 5, 1);
+      const steps = [
+        [first, `Recorded seats = ${value(first)}, true from ${from(first)}.`, [
+          [mar, first.event_id, `${fmtDay(mar)}, as known after msg-04`],
+        ]],
+        [
+          grew,
+          `Recorded seats = ${value(grew)}, true from ${from(grew)}. The ${
+            value(first)
+          } stays true before that date.`,
+          [[jun, grew.event_id, `${fmtDay(jun)}, as known after msg-11`]],
+        ],
+        [
+          fixed,
+          `A correction: seats = ${value(fixed)} for the same date, ${
+            from(grew)
+          }. The ${value(grew)} isn't erased.`,
+          [
+            [jun, state.lastEvent, `${fmtDay(jun)}, as known now`],
+            [jun, grew.event_id, `${fmtDay(jun)}, as known after msg-11`],
+          ],
+        ],
+      ];
+      $("ledger").replaceChildren(...steps.map(([a, recorded, asks]) => {
+        const message = state.messages[a.source];
+        const buttons = asks.map(([validAt, event, label]) => {
+          const answer = html("span", { class: "a" }, "…");
+          const b = html(
+            "button",
+            { type: "button", class: "ask", "aria-pressed": "false" },
+            html("span", { class: "q" }, `Seats on ${label}`),
+            answer,
+          );
+          b.addEventListener("click", () => {
+            state.event = event;
+            state.validAt = validAt;
+            select("seats");
+            pressAsk(b);
+            const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+            $("main").scrollIntoView({
+              behavior: reduce.matches ? "auto" : "smooth",
+              block: "start",
+            });
+          });
+          get("/value", { key: "seats", event, valid_at: iso(validAt) })
+            .then((body) => {
+              answer.textContent = show(body.value);
+            })
+            .catch(() => {
+              answer.textContent = "?";
+              answer.title = "the API didn't answer";
+            });
+          return b;
+        });
+        if (a === fixed) {
+          buttons.push(
+            html(
+              "p",
+              { class: "ask-note" },
+              "Both answers stay available: the store keeps what it believed " +
+                "before the correction.",
+            ),
+          );
+        }
+        return html(
+          "li",
+          { class: "entry" },
+          html(
+            "div",
+            { class: "when" },
+            chip(a.source),
+            fmtDay(Date.parse(message.sent_at)),
+          ),
+          html(
+            "div",
+            { class: "said" },
+            html("blockquote", {}, `“${message.text}”`),
+            html("p", { class: "recorded" }, recorded),
+          ),
+          html("div", { class: "asks" }, ...buttons),
+        );
+      }));
+      $("story").hidden = false;
     }
 
     // draws the chart at the size it's shown, so its text stays at 11-12px
     function fit() {
       W = Math.max(300, Math.round($("plane").getBoundingClientRect().width));
-      H = W < 560 ? 260 : 330;
+      H = W < 560 ? 270 : 340;
     }
     let resizing;
     addEventListener("resize", () => {
@@ -948,23 +1289,21 @@
       $("keys").replaceChildren(...keys.map((key) => {
         const history = state.histories[key];
         const corrected = corrections(history).size > 0;
-        const li = document.createElement("li");
-        const b = document.createElement("button");
-        b.type = "button";
+        const b = html(
+          "button",
+          { type: "button" },
+          key,
+          html(
+            "span",
+            { class: "tag" },
+            corrected ? "corrected" : history.length > 1 ? "changed" : "",
+          ),
+        );
         b.dataset.key = key;
-        b.textContent = key;
-        const tag = document.createElement("span");
-        tag.className = "tag";
-        tag.textContent = corrected
-          ? "corrected"
-          : history.length > 1
-          ? "changed"
-          : "";
-        b.append(tag);
         b.addEventListener("click", () => select(key));
-        li.append(b);
-        return li;
+        return html("li", {}, b);
       }));
+      story();
       fit();
       state.event = state.lastEvent;
       state.validAt = Date.UTC(2026, 5, 1);
