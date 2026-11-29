@@ -76,11 +76,13 @@ Reads take a snapshot as query parameters: `event` or `known_at` for the transac
 | `GET /diff` | how two snapshots differ, given as `from_event`, `to_valid_at`, and so on |
 | `GET /keys` | every key ever asserted |
 
+A commit may carry an `Idempotency-Key` header of up to 255 characters, such as a UUID, so that a client can retry it after a timeout. Repeating the request with the same key returns the event the first attempt committed and commits nothing. Using the key for a different source or writes is rejected with 422. Valid times compare as instants, so `+05:30` and `Z` for the same moment make the same request. Keys belong to a tenant and are stored with their events, so they never expire.
+
 The API calls a Python library, imported as `py2tdb` because a module name can't start with a digit. Its `Store` and read-only `Reader` offer the same operations, plus `bisect`, which finds the first event after which a predicate on the snapshot holds.
 
 ## Storage
 
-Events and assertions live in two append-only tables. The service logs in as a role that may only select and insert, and only within the tenant set for the transaction, so a missing filter can't leak another tenant's rows. Commits for one tenant take turns under an advisory lock, which keeps event numbers in commit order and commit times non-decreasing. Values sit in typed columns with CHECK constraints, so the database can't hold a value that contradicts its type.
+Events and assertions live in two append-only tables. The service logs in as a role that may only select and insert, and only within the tenant set for the transaction, so a missing filter can't leak another tenant's rows. Commits for one tenant take turns under an advisory lock, which keeps event numbers in commit order and commit times non-decreasing. A retry that arrives while its first attempt is still committing waits for the lock and then finds that attempt's event. Values sit in typed columns with CHECK constraints, so the database can't hold a value that contradicts its type.
 
 Each assertion's text (`key: value`) is embedded with all-MiniLM-L6-v2 when it is committed. Search ranks only the assertions that decide each key at the snapshot, so it can search what was known at any point.
 
@@ -140,7 +142,6 @@ CI runs the same tests on pushes to `main` and on pull requests, after `uv run r
 ## Limitations
 
 - Search ranks every key's current fact without an index, so its cost grows with the number of keys in a tenant, like `state` (about 20 ms at 1,000 keys).
-- Commits have no idempotency keys. A client that retries a commit after a timeout may record it twice; reads are unchanged unless another commit to the same key was made in between.
 - One tenant's commits run one at a time, so a stuck writer holds up that tenant until it times out.
 - The evaluation is one scripted customer and 24 questions. Its baseline retrieves five messages; with this few messages, putting all of them in the prompt would be a stronger baseline.
 - The evaluation asks about the transaction axis only relative to a correction ("before the customer corrected it"), never as of a date. The agent's tools see each fact's source message but not when it arrived, and commit times are when the evaluation ran.

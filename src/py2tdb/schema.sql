@@ -22,11 +22,18 @@ CREATE TABLE tenants (
 -- seq numbers each tenant's events 1, 2, 3, ... without gaps; commits take
 -- the next number under a per-tenant lock, so numbers follow commit order
 CREATE TABLE events (
-    tenant       bigint NOT NULL DEFAULT current_tenant() REFERENCES tenants,
-    seq          bigint NOT NULL CHECK (seq > 0),
-    committed_at timestamptz NOT NULL CHECK (isfinite(committed_at)),
-    source       text NOT NULL CHECK (source <> ''),
-    PRIMARY KEY (tenant, seq)
+    tenant          bigint NOT NULL DEFAULT current_tenant()
+        REFERENCES tenants,
+    seq             bigint NOT NULL CHECK (seq > 0),
+    committed_at    timestamptz NOT NULL CHECK (isfinite(committed_at)),
+    source          text NOT NULL CHECK (source <> ''),
+    -- the client's name for the request, if it gave one, and a SHA-256
+    -- hash of the request as py2tdb.store._request_hash computes it
+    idempotency_key text CHECK (idempotency_key <> ''),
+    request_hash    bytea,
+    CHECK ((idempotency_key IS NULL) = (request_hash IS NULL)),
+    PRIMARY KEY (tenant, seq),
+    UNIQUE (tenant, idempotency_key)
 );
 
 CREATE INDEX events_by_time ON events (tenant, committed_at);

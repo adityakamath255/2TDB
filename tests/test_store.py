@@ -10,6 +10,7 @@ from py2tdb import (
     Assertion,
     Changed,
     EmptyCommit,
+    IdempotencyKeyReused,
     InvalidInput,
     OutOfRange,
     RecordedAssertion,
@@ -374,6 +375,63 @@ def test_every_event_names_its_source(store):
     assert store.is_empty()
 
 
+def test_a_retried_commit_returns_its_event_without_recording_it(store):
+    first = store.commit(
+        [
+            Write.set("city", "Pune"),
+            Write.set("plan", "pro", ts("2026-10-01T00:00:00Z")),
+        ],
+        source="msg-1",
+        idempotency_key="k1",
+    )
+    # the same instant at another offset is the same request, and a write
+    # without a valid time matches although the commit time would differ
+    retry = store.commit(
+        [
+            Write.set("city", "Pune"),
+            Write.set("plan", "pro", ts("2026-10-01T05:30:00+05:30")),
+        ],
+        source="msg-1",
+        idempotency_key="k1",
+    )
+
+    assert retry == first
+    assert store.length() == 1
+
+
+def test_a_reused_idempotency_key_rejects_a_different_request(store):
+    store.commit(
+        [Write.set("city", "Pune")], source="msg-1", idempotency_key="k1"
+    )
+
+    with pytest.raises(IdempotencyKeyReused):
+        store.commit(
+            [Write.set("city", "Goa")], source="msg-1", idempotency_key="k1"
+        )
+    with pytest.raises(IdempotencyKeyReused):
+        store.commit(
+            [Write.set("city", "Pune")], source="msg-2", idempotency_key="k1"
+        )
+    assert store.length() == 1
+
+
+def test_idempotency_keys_belong_to_their_tenant(new_store):
+    a, b = new_store(), new_store()
+    a.commit([Write.set("x", 1)], source="test", idempotency_key="k1")
+
+    assert (
+        b.commit([Write.set("x", 2)], source="test", idempotency_key="k1") == 1
+    )
+    assert b.latest().get("x") == 2
+
+
+@pytest.mark.parametrize("key", ["", "k" * 256, "nul\x00"])
+def test_idempotency_keys_are_short_nonempty_text(store, key):
+    with pytest.raises(InvalidInput):
+        store.commit([Write.set("x", 1)], source="test", idempotency_key=key)
+    assert store.is_empty()
+
+
 def test_tenants_cannot_see_each_others_history(new_store, connect_app):
     a, b = new_store(), new_store()
     commit(a, Write.set("secret", 1))
@@ -451,6 +509,24 @@ def test_concurrent_commits_number_events_in_commit_order(store, open_store):
     assert store.length() == 40
     stamps = [store.event(event_id).committed_at for event_id in range(1, 41)]
     assert stamps == sorted(stamps)
+
+
+def test_concurrent_retries_record_one_event(store, open_store):
+    writers = [open_store(store.tenant) for _ in range(4)]
+
+    def write(writer: Store) -> list[int]:
+        return [
+            writer.commit(
+                [Write.set("n", n)], source="test", idempotency_key=f"k{n}"
+            )
+            for n in range(10)
+        ]
+
+    with ThreadPoolExecutor(len(writers)) as pool:
+        results = list(pool.map(write, writers))
+
+    assert store.length() == 10
+    assert all(result == results[0] for result in results)
 
 
 def test_commit_times_never_go_backwards(store, owner):

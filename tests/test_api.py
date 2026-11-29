@@ -148,6 +148,21 @@ def test_commits_reject_what_the_store_cannot_hold(app, new_key, body):
     assert app.get("/keys", headers=auth(key)).json() == []
 
 
+def test_a_retried_commit_gets_the_first_response(app, new_key):
+    headers = {
+        **auth(new_key()),
+        "Idempotency-Key": "8e03978e-40d5-43e8-bc93-6894a57f9324",
+    }
+    body = {"source": "msg-1", "writes": [{"key": "city", "value": "Pune"}]}
+    first = app.post("/events", json=body, headers=headers)
+    retry = app.post("/events", json=body, headers=headers)
+
+    assert first.status_code == retry.status_code == 201
+    assert first.json() == retry.json() == {"event": 1}
+    body["writes"][0]["value"] = "Goa"
+    assert app.post("/events", json=body, headers=headers).status_code == 422
+
+
 def test_history_blame_and_diff_explain_a_change(app, new_key):
     key = new_key()
     commit(

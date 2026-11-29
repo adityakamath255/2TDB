@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -19,6 +19,7 @@ from py2tdb.model import (
     Delta,
     EmptyCommit,
     Event,
+    IdempotencyKeyReused,
     InvalidInput,
     OutOfRange,
     RecordedAssertion,
@@ -251,6 +252,7 @@ def create_app(
 
     @app.exception_handler(InvalidInput)
     @app.exception_handler(EmptyCommit)
+    @app.exception_handler(IdempotencyKeyReused)
     def _unprocessable(request: Request, error: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=422)
 
@@ -267,14 +269,31 @@ def create_app(
 
     @app.post("/events", status_code=201)
     def commit(
-        body: CommitIn, store: Annotated[Store, Depends(_store)]
+        body: CommitIn,
+        store: Annotated[Store, Depends(_store)],
+        idempotency_key: Annotated[
+            str | None,
+            Header(
+                description="The client's name for this request, such as "
+                "a UUID, of 1 to 255 characters."
+            ),
+        ] = None,
     ) -> Committed:
-        """Records the writes as one event."""
+        """Records the writes as one event.
+
+        A request that repeats an earlier one's Idempotency-Key gets the
+        earlier response and commits nothing; reusing the key for a
+        different source or writes gets 422.
+        """
         writes = [
             Write(write.key, write.value, write.valid_from)
             for write in body.writes
         ]
-        return Committed(store.commit(writes, source=body.source))
+        return Committed(
+            store.commit(
+                writes, source=body.source, idempotency_key=idempotency_key
+            )
+        )
 
     @app.get("/events/{event_id}")
     def event(event_id: int, reader: ReaderDep) -> Event:

@@ -1,8 +1,10 @@
+import hashlib
+import json
 import threading
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from importlib.resources import files
 from string.templatelib import Template
 
@@ -15,6 +17,7 @@ from py2tdb.model import (
     Delta,
     EmptyCommit,
     Event,
+    IdempotencyKeyReused,
     InvalidInput,
     OutOfRange,
     RecordedAssertion,
@@ -22,6 +25,7 @@ from py2tdb.model import (
     Value,
     Write,
     aware,
+    check_idempotency_key,
     check_source,
 )
 
@@ -75,6 +79,27 @@ def _text(key: str, value: Value) -> str:
 
 def _vector(vector: Sequence[float]) -> str:
     return "[" + ",".join(map(str, vector)) + "]"
+
+
+# stored with each event committed under an idempotency key, so a change to
+# this encoding makes a retry of an earlier request fail as a reused key.
+# writes keep their order, since the last of two writes to one key and
+# valid time wins; valid times compare as instants.
+def _request_hash(source: str, writes: Sequence[Write]) -> bytes:
+    request = [
+        source,
+        [
+            [
+                write.key,
+                *_encode(write.value),
+                None
+                if write.valid_from is None
+                else write.valid_from.astimezone(UTC).isoformat(),
+            ]
+            for write in writes
+        ],
+    ]
+    return hashlib.sha256(json.dumps(request).encode()).digest()
 
 
 # expects columns: kind, bool_value, int_value, float_value, str_value
@@ -241,17 +266,31 @@ class Reader:
 class Store(Reader):
     """Read and append access to one tenant's history."""
 
-    def commit(self, writes: Iterable[Write], *, source: str) -> int:
+    def commit(
+        self,
+        writes: Iterable[Write],
+        *,
+        source: str,
+        idempotency_key: str | None = None,
+    ) -> int:
         """Records writes as one event and returns its ID.
 
         Writes without a valid time take effect at the commit time. When
         several writes share a key and valid time, the last one wins. Raises
         EmptyCommit for no writes, before touching the database.
+
+        If this tenant already committed under idempotency_key, returns that
+        event and records nothing, or raises IdempotencyKeyReused if that
+        event came from a different source or writes.
         """
         writes = list(writes)
         if not writes:
             raise EmptyCommit()
         check_source(source)
+        request_hash = None
+        if idempotency_key is not None:
+            check_idempotency_key(idempotency_key)
+            request_hash = _request_hash(source, writes)
         vectors = iter(
             self._embed(
                 [_text(w.key, w.value) for w in writes if w.value is not None]
@@ -263,11 +302,24 @@ class Store(Reader):
         ]
         with self._transaction(read_only=False) as db:
             db.execute(t"SELECT pg_advisory_xact_lock({self.tenant}::bigint)")
+            # under the lock, so a concurrent retry waits for the first
+            # commit and finds its event here
+            if idempotency_key is not None:
+                earlier = db.execute(t"""
+                    SELECT seq, request_hash FROM events
+                    WHERE idempotency_key = {idempotency_key}
+                """).fetchone()
+                if earlier is not None:
+                    event_id, earlier_hash = earlier
+                    if earlier_hash != request_hash:
+                        raise IdempotencyKeyReused(idempotency_key)
+                    return event_id
             [(event_id, committed_at)] = db.execute(t"""
-                INSERT INTO events (seq, committed_at, source)
+                INSERT INTO events
+                    (seq, committed_at, source, idempotency_key, request_hash)
                 SELECT coalesce(max(seq), 0) + 1,
                        greatest(clock_timestamp(), max(committed_at)),
-                       {source}
+                       {source}, {idempotency_key}, {request_hash}
                 FROM events
                 RETURNING seq, committed_at
             """).fetchall()

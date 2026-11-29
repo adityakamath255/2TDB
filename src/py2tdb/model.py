@@ -21,6 +21,14 @@ class EmptyCommit(StoreError):
         super().__init__("cannot commit an empty collection of writes")
 
 
+class IdempotencyKeyReused(StoreError):
+    def __init__(self, key: str) -> None:
+        super().__init__(
+            f"idempotency key {key!r} was used for a different request"
+        )
+        self.key = key
+
+
 class OutOfRange(StoreError):
     def __init__(self, event_id: int, length: int) -> None:
         super().__init__(f"no event {event_id}: the log holds {length} events")
@@ -65,6 +73,15 @@ def _check_value(value: object) -> None:
 def check_source(source: object) -> None:
     """Raises InvalidInput unless source can name where an event came from."""
     _check_text("source", source)
+
+
+def check_idempotency_key(key: str) -> None:
+    """Raises InvalidInput unless key is text of 1 to 255 characters."""
+    _check_text("an idempotency key", key)
+    if len(key) > 255:
+        raise InvalidInput(
+            f"an idempotency key has at most 255 characters, got {len(key)}"
+        )
 
 
 @dataclass(frozen=True)
