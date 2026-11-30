@@ -7,7 +7,7 @@ The project began as a Rust rewrite of a smaller Python implementation.
 ## Usage
 
 ```rust
-use two_tdb::{Database, Value, Write};
+use rs2tdb::{Database, Value, Write};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut db = Database::memory()?;

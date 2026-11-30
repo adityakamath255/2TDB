@@ -201,7 +201,7 @@ impl Handle<ReadWrite> {
     /// microseconds, the last supplied write wins.
     ///
     /// ```
-    /// use two_tdb::{Database, Write};
+    /// use rs2tdb::{Database, Write};
     ///
     /// let mut db = Database::memory()?;
     /// let event = db.commit([
@@ -210,7 +210,7 @@ impl Handle<ReadWrite> {
     ///     Write::delete("pending"),
     /// ])?;
     /// assert_eq!(db.event(event)?.assertions.len(), 3);
-    /// # Ok::<(), two_tdb::Error>(())
+    /// # Ok::<(), rs2tdb::Error>(())
     /// ```
     pub fn commit(&mut self, writes: impl IntoIterator<Item = Write>) -> Result<EventId, Error> {
         self.sqlite.commit(writes.into_iter().collect())

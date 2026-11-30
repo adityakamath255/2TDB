@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use two_tdb::{
+use rs2tdb::{
     Assertion, Database, Delta, Error, Reader, RecordedAssertion, Timestamp, Value, Write,
 };
 
