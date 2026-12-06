@@ -689,10 +689,6 @@ class Snapshot:
         for key in after.keys() - before.keys():
             deltas[key] = Added(after[key])
         for key in before.keys() & after.keys():
-            # 1 == True == 1.0 in Python, but they are different values here
-            if (
-                type(before[key]) is not type(after[key])
-                or before[key] != after[key]
-            ):
+            if not _same(before[key], after[key]):
                 deltas[key] = Changed(before[key], after[key])
         return dict(sorted(deltas.items()))
