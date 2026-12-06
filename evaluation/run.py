@@ -241,7 +241,7 @@ def main() -> None:
     args = parser.parse_args()
 
     embed = Embedder()
-    client = anthropic.Anthropic()
+    claude = anthropic.Anthropic()
     graph = agent.build(agent.chat_model())
 
     def memory_agent(client: httpx2.Client) -> Responder:
@@ -255,7 +255,7 @@ def main() -> None:
             return Reply("", 0, 0, 0)
 
         return ingest, lambda question: baseline.answer(
-            client, notes, question
+            claude, notes, question
         )
 
     with _clients(embed) as new_client:
