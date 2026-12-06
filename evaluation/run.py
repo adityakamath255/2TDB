@@ -4,7 +4,8 @@
     ANTHROPIC_API_KEY=... uv run python -m evaluation.run
 
 Each repeat feeds the scenario's messages to the 2TDB agent and to the
-baseline, then asks both every question. Results go to
+baseline, then asks both every question. The agent works on a fresh tenant
+through the HTTP API, served in-process. Results go to
 evaluation/results/<time>.json.
 """
 
@@ -18,16 +19,20 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from itertools import count
 from pathlib import Path
 
 import anthropic
+import httpx2
 import psycopg
+from fastapi.testclient import TestClient
 from psycopg import sql
 
 from evaluation import baseline
 from evaluation.scenario import MESSAGES, QUESTIONS, Kind
-from py2tdb import Store, agent, install
+from py2tdb import agent, install
 from py2tdb.agent import Message, Reply
+from py2tdb.api import create_app
 from py2tdb.embedding import Embedder
 from py2tdb.store import Embed
 
@@ -35,6 +40,9 @@ SERVER = os.environ.get(
     "PY2TDB_EVAL_SERVER", "postgresql://postgres:postgres@localhost:5432"
 )
 DATABASE = "pg2tdb_eval"
+# the role is shared by every database on the server; compose.yaml uses
+# the same default
+APP_PASSWORD = os.environ.get("PY2TDB_APP_PASSWORD", "pg2tdb_app")
 RESULTS = Path(__file__).parent / "results"
 
 # Claude Haiku 5.5, dollars per million tokens
@@ -126,9 +134,9 @@ def run_system(
 
 
 @contextmanager
-def _stores(embed: Embed) -> Iterator[Callable[[], Store]]:
-    """Recreates the evaluation database and yields a function making a
-    store for a fresh tenant.
+def _clients(embed: Embed) -> Iterator[Callable[[], httpx2.Client]]:
+    """Recreates the evaluation database, serves the API on it in-process
+    and yields a function making a client for a fresh tenant.
     """
     with psycopg.connect(f"{SERVER}/postgres", autocommit=True) as admin:
         admin.execute(
@@ -141,36 +149,43 @@ def _stores(embed: Embed) -> Iterator[Callable[[], Store]]:
         )
     with psycopg.connect(f"{SERVER}/{DATABASE}", autocommit=True) as owner:
         install(owner)
-        opened: list[psycopg.Connection] = []
-
-        def new_store() -> Store:
-            [(tenant,)] = owner.execute(
-                "INSERT INTO tenants (name) VALUES (%s) RETURNING id",
-                [f"eval-{len(opened)}"],
-            ).fetchall()
-            connection = psycopg.connect(
-                f"{SERVER}/{DATABASE}", autocommit=True
+        owner.execute(
+            sql.SQL("ALTER ROLE pg2tdb_app LOGIN PASSWORD {}").format(
+                APP_PASSWORD
             )
-            connection.execute("SET ROLE pg2tdb_app")
-            opened.append(connection)
-            return Store(connection, tenant, embed)
+        )
+        host = SERVER.split("@", 1)[1]
+        app_url = f"postgresql://pg2tdb_app:{APP_PASSWORD}@{host}/{DATABASE}"
+        tenants = count(1)
 
-        try:
-            yield new_store
-        finally:
-            for connection in opened:
-                connection.close()
+        with TestClient(create_app(app_url, embed)) as server:
+
+            def new_client() -> httpx2.Client:
+                [(tenant,)] = owner.execute(
+                    "INSERT INTO tenants (name) VALUES (%s) RETURNING id",
+                    [f"eval-{next(tenants)}"],
+                ).fetchall()
+                [(key,)] = owner.execute(
+                    "SELECT create_api_key(%s, true)", [tenant]
+                ).fetchall()
+                # outside `with`, this client uses the pool that server's
+                # lifespan opened
+                return TestClient(
+                    server.app, headers={"Authorization": f"Bearer {key}"}
+                )
+
+            yield new_client
 
 
 def evaluate(
     repeats: int,
-    new_store: Callable[[], Store],
-    memory_agent: Callable[[Store], Responder],
+    new_client: Callable[[], httpx2.Client],
+    memory_agent: Callable[[httpx2.Client], Responder],
     rag: Callable[[], tuple[Responder, Responder]],
 ) -> tuple[list[Ingest], list[Result]]:
     ingests, results = [], []
     for repeat in range(1, repeats + 1):
-        respond = memory_agent(new_store())
+        respond = memory_agent(new_client())
         ingest, answers = run_system("2TDB agent", repeat, respond, respond)
         ingests.append(ingest)
         results += answers
@@ -229,8 +244,8 @@ def main() -> None:
     client = anthropic.Anthropic()
     graph = agent.build(agent.chat_model())
 
-    def memory_agent(store: Store) -> Responder:
-        return lambda message: agent.respond(graph, store, message)
+    def memory_agent(client: httpx2.Client) -> Responder:
+        return lambda message: agent.respond(graph, client, message)
 
     def rag() -> tuple[Responder, Responder]:
         notes = baseline.Notes(embed)
@@ -243,8 +258,10 @@ def main() -> None:
             client, notes, question
         )
 
-    with _stores(embed) as new_store:
-        ingests, results = evaluate(args.repeats, new_store, memory_agent, rag)
+    with _clients(embed) as new_client:
+        ingests, results = evaluate(
+            args.repeats, new_client, memory_agent, rag
+        )
     table = report(ingests, results)
     RESULTS.mkdir(exist_ok=True)
     path = RESULTS / f"{datetime.now(UTC):%Y-%m-%dT%H%M}.json"

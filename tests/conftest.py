@@ -147,3 +147,15 @@ def new_key(
         return key
 
     return create
+
+
+@pytest.fixture
+def new_client(app: TestClient, new_key) -> Callable[[], TestClient]:
+    """Returns a client of the session's app that sends a writable key for a
+    fresh tenant.
+    """
+    # outside `with`, a TestClient doesn't run the app's lifespan; it uses
+    # the pool that the session's client opened
+    return lambda: TestClient(
+        app.app, headers={"Authorization": f"Bearer {new_key()}"}
+    )

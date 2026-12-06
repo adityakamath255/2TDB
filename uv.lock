@@ -8,6 +8,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpx2" },
     { name = "langchain" },
     { name = "langchain-anthropic" },
     { name = "langchain-core" },
@@ -27,7 +28,6 @@ search = [
 dev = [
     { name = "2tdb", extra = ["search"] },
     { name = "anthropic" },
-    { name = "httpx2" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "ruff" },
@@ -37,6 +37,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.165.0" },
     { name = "fastembed", marker = "extra == 'search'", specifier = ">=0.9.1" },
+    { name = "httpx2", specifier = ">=2.16.2" },
     { name = "langchain", specifier = ">=1.5.2" },
     { name = "langchain-anthropic", specifier = ">=1.7.13" },
     { name = "langchain-core", specifier = ">=1.8.5" },
@@ -52,7 +53,6 @@ provides-extras = ["search"]
 dev = [
     { name = "2tdb", extras = ["search"] },
     { name = "anthropic", specifier = ">=2.14.0" },
-    { name = "httpx2", specifier = ">=2.16.2" },
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },

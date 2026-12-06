@@ -121,7 +121,7 @@ Until it has run, `/search` answers 503 with a message naming the command. Rerun
 
 ## Agent and evaluation
 
-`py2tdb.agent` is a support agent built with LangChain's `create_agent` on Claude Haiku 5.5. It handles each message without chat history. It reads the customer's facts through tools (`facts`, `lookup`, `blame`, `history`, `search`) and records new ones with `remember`, which commits with the message ID as the source. Facts are restricted to a fixed list of typed attributes plus free-text notes.
+`py2tdb.agent` is a support agent built with LangChain's `create_agent` on Claude Haiku 5.5. It handles each message without chat history and reaches the store only through the HTTP API, with the customer's API key. Its tools read every fact on a date (`facts`), a key's runs (`timeline`), every edit of a key (`history`) and facts by meaning (`search`). `edit` commits set, move and remove edits as one event with the message ID as the source, and gets back the edited keys' timelines or the reason for a refusal. The tools take and show valid times as dates, which they send as midnight UTC. Facts are restricted to a fixed list of typed attributes plus free-text notes.
 
 The evaluation feeds 26 messages from one customer, January to October 2026, to the agent and to a baseline that stores the raw messages and answers from the five closest by meaning. The messages include changes, back-dated and scheduled facts, and eight corrections. Both then answer 24 questions: about current facts, facts at an earlier date, and what the records said before a correction. Answers are compared exactly after normalising case, spacing and punctuation.
 
@@ -130,7 +130,7 @@ The evaluation feeds 26 messages from one customer, January to October 2026, to 
 | 2TDB agent | 24/24 | 24/24 | 24/24 | 72/72 | 1.7 | 0.00048 | 0.0158 |
 | RAG baseline | 24/24 | 12/24 | 21/24 | 57/72 | 1.0 | 0.00009 | 0.0000 |
 
-Counts are over three repeats (27 Nov 2026). Ingesting means reading the 26 messages, once per repeat. The agent runs the model on each one, while the baseline only embeds them locally. The baseline's 15 misses are five questions it answered "unknown" in all three repeats. For each of them, five-message retrieval leaves out a message the answer needs, and for three it leaves out the first message. Run it with:
+Counts are over three repeats on 27 Nov 2026, by an earlier version of the agent that called the store directly and could only set values, not move or remove runs. Ingesting means reading the 26 messages, once per repeat. The agent runs the model on each one, while the baseline only embeds them locally. The baseline's 15 misses are five questions it answered "unknown" in all three repeats. For each of them, five-message retrieval leaves out a message the answer needs, and for three it leaves out the first message. Run it with:
 
 ```sh
 docker compose up -d --wait db
@@ -153,12 +153,11 @@ PY2TDB_CORS_ORIGIN=https://adityakamath255.github.io
 
 Then `docker compose up -d --build` starts it, and `git pull` with the same command updates it. The firewall opens ports 80 and 443; Postgres listens only on the VM itself. Building the image on the VM took over 10 minutes, and 22 minutes when the dependencies had changed; it peaked at 642 MB of memory. While running, the three containers leave about 290 MB free, with 150 MB in swap.
 
-The demo tenant was seeded from a laptop through an SSH tunnel to the VM's Postgres, so the Anthropic key never reached the VM:
+The demo tenant is seeded from a laptop through the public API with a writable key for that tenant, so the Anthropic key never reaches the VM:
 
 ```sh
-gcloud compute ssh <vm> -- -N -L 15432:127.0.0.1:5432 &
-PY2TDB_DATABASE_URL=postgresql://pg2tdb_app:...@127.0.0.1:15432/pg2tdb \
-    ANTHROPIC_API_KEY=... uv run python -m evaluation.seed 1
+PY2TDB_API_KEY=... ANTHROPIC_API_KEY=... \
+    uv run python -m evaluation.seed https://2tdb.duckdns.org
 ```
 
 ## Tests
@@ -180,4 +179,5 @@ CI runs the same tests on pushes to `main` and on pull requests, after `uv run r
 - The evaluation is one scripted customer and 24 questions. Its baseline retrieves five messages; with this few messages, putting all of them in the prompt would be a stronger baseline.
 - The evaluation asks about the transaction axis only relative to a correction ("before the customer corrected it"), never as of a date. The agent's tools see each fact's source message but not when it arrived, and commit times are when the evaluation ran.
 - The agent's facts come from a fixed attribute list; anything else goes into free-text notes.
+- The agent doesn't send `based_on`, so two messages from one customer handled at the same time could each edit from a read the other has outdated. The evaluation and the seed handle one message at a time.
 - The demo is one small VM with no backups and no rate limit, so anyone with the public key can read the demo tenant as often as they like.

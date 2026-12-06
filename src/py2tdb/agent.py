@@ -1,14 +1,17 @@
-"""A customer-support agent whose only memory is a 2TDB store.
+"""A customer-support agent whose only memory is a 2TDB store, read and
+edited through the HTTP API.
 
 LangChain stays inside this module. Each message runs the agent afresh: what it
 knows from earlier messages is what it wrote to the store.
 """
 
 import json
+import re
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any, Literal
+from datetime import UTC, date, datetime, time
+from typing import Annotated, Any, Literal
 
+import httpx2
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -23,19 +26,15 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph.state import CompiledStateGraph
-from pydantic import BaseModel
-
-from py2tdb.model import (
-    InvalidInput,
-    Move,
-    RecordedEdit,
-    Remove,
-    Run,
-    Set,
-    StoreError,
-    Value,
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    BeforeValidator,
+    Field,
+    WithJsonSchema,
 )
-from py2tdb.store import Reader, Snapshot, Store
+
+from py2tdb.model import Value
 
 MODEL = "claude-haiku-5-5"
 TOOL_CALLS_PER_MESSAGE = 8
@@ -68,164 +67,259 @@ SYSTEM_PROMPT = f"""\
 You are the memory of a customer-support team for one customer. Each message is
 either from the customer or a question from support staff, and starts with a
 header giving its sender, its ID and when it was sent. You remember nothing
-between messages except what is in the store, so read it with your tools and
-write to it with `remember`.
+between messages except what is in the store: read it with your tools and
+change it with `edit`. You have at most {TOOL_CALLS_PER_MESSAGE} tool calls per
+message.
 
-The store is bitemporal. Each fact has a valid time (when it became true in the
-world) and a recorded time (when the store learned it). Writing a fact never
-erases the old one: reads at a valid time pick, per key, the fact with the
-latest valid_from at or before that time, and among facts with the same
-valid_from, the one recorded last.
+Dates are YYYY-MM-DD. Resolve phrases like "last month" or "the end of the
+month" against the message's sent date, and use the sent date when the message
+gives no date.
 
-Facts you may record (key: type, meaning):
+Each key has a timeline of runs: a run holds its value from its start until
+the key's next run starts, and a null value means the key has no value from
+that start on. `edit` takes edits, applied in order as one event:
+- {{"op": "set", "key", "from", "value"}}: a change from that date, or a new
+  value for the run starting on that date. Use it for a change, for a wrong
+  value, and with null for something that stopped.
+- {{"op": "move", "key", "from", "to"}}: the run starting on "from" really
+  starts on "to". Use it for a wrong date or a scheduled change that slipped.
+- {{"op": "remove", "key", "from"}}: the run starting on "from" never
+  happened.
+An edit that changes nothing is refused.
+
+Keys you may record (key: type, meaning):
 {_ATTRIBUTE_LINES}
 - note/<topic>: str, anything else worth keeping, one fact per topic
 
-On a customer message:
-- Record each fact the customer states about themselves. Set valid_from to when
-  it became true, resolving phrases like "last month" or "from 1 April"
-  against the message's sent time; if they don't say, use the sent time.
-- A change ("we moved to Pune") is a new fact from the time it happened, so the
-  old value stays true for the time before.
-- A correction ("my renewal is 1 April, not 1 March") fixes a mistake. Use
-  `blame` to find when the wrong fact took effect and record the right value
-  with that same valid_from, so it replaces the wrong one for the whole period.
-- Reply to the customer in one or two sentences.
+On a customer message, record what the customer states without asking for
+proof: read the timeline of each key you will edit, then edit. Reply to the
+customer in one or two sentences.
 
-On a staff question, use the tools to find the answer: `facts` or `lookup` with
-valid_at for what was true at a time, and `history` for what the store held
-before a later correction or change. Follow any answer format the question asks
-for, and say "unknown" when the store doesn't have the answer.
+On a staff question, find the answer with the tools: `facts` for every key's
+value on a date, `timeline` for a key's values over time, `history` for every
+edit of a key, including values later corrected, and `search` for keys by
+meaning. Follow any answer format the question asks for, and say "unknown"
+when the store doesn't have the answer.
 """
 
 
 @dataclass(frozen=True)
+class Message:
+    sender: Literal["customer", "staff"]
+    id: str
+    sent_at: datetime
+    text: str
+
+
+@dataclass(frozen=True)
 class Context:
-    """What one run of the agent works on: the customer's store and the
-    message being handled.
+    """What one run of the agent works on: a client of the API, holding the
+    customer's API key, and the message being handled.
     """
 
-    store: Store
-    message_id: str
+    client: httpx2.Client
+    message: Message
 
 
-class Fact(BaseModel):
+class Rejected(Exception):
+    """An edit the model can fix; its message goes back to the model."""
+
+
+def _midnight_utc(day: date) -> datetime:
+    return datetime.combine(day, time(), UTC)
+
+
+def _parse_start(start: object) -> datetime:
+    # parsed here because pydantic would read 20260204 or "20260204" as
+    # seconds since 1970
+    text = str(start)
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return _midnight_utc(date.fromisoformat(text))
+    return datetime.fromisoformat(text)
+
+
+type Start = Annotated[
+    AwareDatetime,
+    BeforeValidator(_parse_start),
+    WithJsonSchema(
+        {
+            "type": "string",
+            "description": "YYYY-MM-DD, or a timestamp with a UTC offset",
+        }
+    ),
+]
+
+
+class SetEdit(BaseModel, extra="forbid"):
+    op: Literal["set"]
     key: str
-    value: Value | None  # null forgets the key from valid_from on
-    valid_from: datetime
+    from_: Annotated[Start, Field(alias="from")]
+    value: Value | None
 
 
-def _snapshot(reader: Reader, valid_at: datetime | None) -> Snapshot:
-    snapshot = reader.latest()
-    return snapshot if valid_at is None else snapshot.valid_at(valid_at)
+class MoveEdit(BaseModel, extra="forbid"):
+    op: Literal["move"]
+    key: str
+    from_: Annotated[Start, Field(alias="from")]
+    to: Start
 
 
-def _run(run: Run) -> dict:
-    return {
-        "value": run.value,
-        "valid_from": run.start.isoformat(),
-        "recorded_at": run.committed_at.isoformat(),
-        "event": run.event_id,
-        "source": run.source,
-    }
+class RemoveEdit(BaseModel, extra="forbid"):
+    op: Literal["remove"]
+    key: str
+    from_: Annotated[Start, Field(alias="from")]
 
 
-def _recorded(entry: RecordedEdit) -> dict:
-    match entry.edit:
-        case Set(_, start, value):
-            edit = {"value": value, "valid_from": start.isoformat()}
-        case Move(_, start, to):
-            edit = {
-                "moved_from": start.isoformat(),
-                "valid_from": to.isoformat(),
-            }
-        case Remove(_, start):
-            edit = {"removed": start.isoformat()}
-    return edit | {
-        "recorded_at": entry.committed_at.isoformat(),
-        "event": entry.event_id,
-        "source": entry.source,
-    }
+type EditIn = Annotated[
+    SetEdit | MoveEdit | RemoveEdit, Field(discriminator="op")
+]
 
 
-def _json(data: object) -> str:
-    return json.dumps(data, ensure_ascii=False)
-
-
-def _set(fact: Fact) -> Set:
-    if fact.key.startswith("note/") and len(fact.key) > len("note/"):
+def _request_edit(edit: SetEdit | MoveEdit | RemoveEdit) -> dict[str, Any]:
+    """Returns the edit as the API takes it; raises Rejected for a key or
+    value outside ATTRIBUTES and notes.
+    """
+    if edit.key.startswith("note/") and len(edit.key) > len("note/"):
         kind = str
-    elif fact.key in ATTRIBUTES:
-        kind = ATTRIBUTES[fact.key][0]
+    elif edit.key in ATTRIBUTES:
+        kind = ATTRIBUTES[edit.key][0]
     else:
-        raise InvalidInput(
-            f"{fact.key!r} is not a known attribute or note/<topic>"
+        raise Rejected(
+            f"error: {edit.key!r} is not a known attribute or note/<topic>"
         )
-    value = fact.value
-    if kind is float and type(value) is int:
-        value = float(value)
-    if value is not None and type(value) is not kind:
-        raise InvalidInput(
-            f"{fact.key} takes {kind.__name__} values, got {value!r}"
-        )
-    return Set(fact.key, fact.valid_from, value)
+    body = edit.model_dump(mode="json", by_alias=True)
+    if isinstance(edit, SetEdit) and edit.value is not None:
+        if kind is float and type(edit.value) is int:
+            body["value"] = float(edit.value)
+        elif type(edit.value) is not kind:
+            raise Rejected(
+                f"error: {edit.key} takes {kind.__name__} values, got "
+                f"{edit.value!r}"
+            )
+    return body
+
+
+def _shown(start: str) -> str:
+    """A start from the API as a date if it is midnight UTC, as the API
+    gave it otherwise.
+    """
+    instant = datetime.fromisoformat(start).astimezone(UTC)
+    if instant.time() == time():
+        return instant.date().isoformat()
+    return start
+
+
+def _value(value: Value | None) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _timeline(key: str, runs: list[dict[str, Any]]) -> str:
+    lines = [
+        f"{_value(run['value'])} from {_shown(run['from'])} ({run['source']})"
+        for run in runs
+    ]
+    return f"{key}:\n" + ("\n".join(lines) or "(nothing recorded)")
+
+
+def _edit_line(entry: dict[str, Any]) -> str:
+    edit = entry["edit"]
+    match edit["op"]:
+        case "set":
+            what = f"set {_value(edit['value'])} from {_shown(edit['from'])}"
+        case "move":
+            what = f"move {_shown(edit['from'])} to {_shown(edit['to'])}"
+        case "remove":
+            what = f"remove {_shown(edit['from'])}"
+        case op:
+            raise ValueError(f"unknown edit op {op!r}")
+    return f"{entry['source']}: {what}"
+
+
+def _get(context: Context, path: str, **params: str) -> Any:
+    response = context.client.get(path, params=params)
+    response.raise_for_status()
+    return response.json()
+
+
+def _on(context: Context, on: date | None) -> str:
+    day = context.message.sent_at.date() if on is None else on
+    return _midnight_utc(day).isoformat()
 
 
 @tool
-def remember(facts: list[Fact], runtime: ToolRuntime[Context]) -> str:
-    """Records facts about the customer, all in one event."""
+def edit(edits: list[EditIn], runtime: ToolRuntime[Context]) -> str:
+    """Applies edits to timelines, in order, as one event."""
     context = runtime.context
-    event = context.store.commit(
-        [_set(fact) for fact in facts], source=context.message_id
+    response = context.client.post(
+        "/events",
+        json={
+            "source": context.message.id,
+            "edits": [_request_edit(edit) for edit in edits],
+        },
     )
-    return f"recorded as event {event}"
+    if response.status_code in (409, 422):
+        reason = "refused" if response.status_code == 409 else "error"
+        raise Rejected(f"{reason}: {response.json()['detail']}")
+    response.raise_for_status()
+    committed = response.json()
+    timelines = [
+        _timeline(key, runs) for key, runs in committed["timelines"].items()
+    ]
+    return f"recorded as event {committed['event']}; now:\n" + "\n".join(
+        timelines
+    )
 
 
 @tool
-def facts(
-    runtime: ToolRuntime[Context], valid_at: datetime | None = None
-) -> str:
-    """Returns every fact true at valid_at (default: now), as known now."""
-    return _json(_snapshot(runtime.context.store, valid_at).state())
+def facts(runtime: ToolRuntime[Context], on: date | None = None) -> str:
+    """Returns every key's value on a date (default: the message's sent
+    date).
+    """
+    state = _get(runtime.context, "/state", valid_at=_on(runtime.context, on))
+    lines = [
+        f"{key}: {_value(value)}" for key, value in state["state"].items()
+    ]
+    return "\n".join(lines) or "(nothing recorded)"
 
 
 @tool
-def lookup(
-    key: str, runtime: ToolRuntime[Context], valid_at: datetime | None = None
-) -> str:
-    """Returns key's value at valid_at (default: now), or null if none."""
-    return _json(_snapshot(runtime.context.store, valid_at).get(key))
-
-
-@tool
-def blame(
-    key: str, runtime: ToolRuntime[Context], valid_at: datetime | None = None
-) -> str:
-    """Returns the record deciding key's value at valid_at (default: now)."""
-    entry = _snapshot(runtime.context.store, valid_at).blame(key)
-    return _json(None if entry is None else _run(entry))
+def timeline(key: str, runtime: ToolRuntime[Context]) -> str:
+    """Returns key's runs, each with the message that recorded it there."""
+    runs = _get(runtime.context, "/timeline", key=key)["runs"]
+    return _timeline(key, runs)
 
 
 @tool
 def history(key: str, runtime: ToolRuntime[Context]) -> str:
-    """Returns every fact ever recorded for key, in the order recorded,
-    including superseded ones.
+    """Returns every edit of key in the order applied, each with its
+    message, including values later corrected.
     """
-    return _json(
-        [_recorded(entry) for entry in runtime.context.store.history(key)]
-    )
+    entries = _get(runtime.context, "/history", key=key)
+    return "\n".join(map(_edit_line, entries)) or "(nothing recorded)"
 
 
 @tool
 def search(
-    query: str, runtime: ToolRuntime[Context], valid_at: datetime | None = None
+    query: str, runtime: ToolRuntime[Context], on: date | None = None
 ) -> str:
-    """Returns the facts at valid_at (default: now) most similar to query."""
-    return _json(_snapshot(runtime.context.store, valid_at).search(query))
+    """Returns the facts on a date (default: the message's sent date) most
+    similar to query, closest first.
+    """
+    found = _get(
+        runtime.context,
+        "/search",
+        q=query,
+        valid_at=_on(runtime.context, on),
+    )
+    lines = [
+        f"{match['key']}: {_value(match['value'])}"
+        for match in found["matches"]
+    ]
+    return "\n".join(lines) or "(nothing recorded)"
 
 
-def _store_error(error: Exception, request: object) -> str | None:
-    return f"error: {error}" if isinstance(error, StoreError) else None
+def _rejected(error: Exception, request: object) -> str | None:
+    return str(error) if isinstance(error, Rejected) else None
 
 
 def chat_model() -> ChatAnthropic:
@@ -243,26 +337,18 @@ type Agent = CompiledStateGraph[
 def build(model: BaseChatModel) -> Agent:
     """Returns the agent graph, to run with respond."""
     middleware: list[AgentMiddleware[Any, Context]] = [
-        ToolErrorMiddleware(on_error=_store_error),
+        ToolErrorMiddleware(on_error=_rejected),
         ToolCallLimitMiddleware(
             run_limit=TOOL_CALLS_PER_MESSAGE, exit_behavior="end"
         ),
     ]
     return create_agent(
         model,
-        [remember, facts, lookup, blame, history, search],
+        [edit, facts, timeline, history, search],
         system_prompt=SYSTEM_PROMPT,
         context_schema=Context,
         middleware=middleware,
     )
-
-
-@dataclass(frozen=True)
-class Message:
-    sender: Literal["customer", "staff"]
-    id: str
-    sent_at: datetime
-    text: str
 
 
 @dataclass(frozen=True)
@@ -273,9 +359,12 @@ class Reply:
     tool_calls: int
 
 
-def respond(agent: Agent, store: Store, message: Message) -> Reply:
-    """Runs the agent on one message against store, committing with the
-    message's ID as source.
+def respond(agent: Agent, client: httpx2.Client, message: Message) -> Reply:
+    """Runs the agent on one message, with client's API key, committing with
+    the message's ID as source.
+
+    client must have the API's base URL and send a writable key; HTTP
+    errors other than a refused or invalid edit propagate.
     """
     header = (
         f"[{message.sender} message {message.id}, "
@@ -283,7 +372,7 @@ def respond(agent: Agent, store: Store, message: Message) -> Reply:
     )
     result = agent.invoke(
         {"messages": [HumanMessage(f"{header}\n{message.text}")]},
-        context=Context(store, message.id),
+        context=Context(client, message),
     )
     replies = [m for m in result["messages"] if isinstance(m, AIMessage)]
     usage = [m.usage_metadata for m in replies if m.usage_metadata]

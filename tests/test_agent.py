@@ -63,129 +63,162 @@ def say(text: str) -> AIMessage:
 
 
 def run(
-    store, *replies: AIMessage, text: str = "We moved to Pune last month."
+    client, *replies: AIMessage, text: str = "We moved to Pune last month."
 ) -> tuple[agent.Reply, Scripted]:
     model = Scripted(replies=list(replies), seen=[])
     reply = agent.respond(
-        agent.build(model), store, Message("customer", "msg-1", SENT, text)
+        agent.build(model), client, Message("customer", "msg-1", SENT, text)
     )
     return reply, model
 
 
-def test_the_agent_remembers_with_the_message_as_source(store):
+def tool_results(model: Scripted) -> list[str]:
+    return [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
+
+
+def set_(key: str, start: str, value) -> dict:
+    return {"op": "set", "key": key, "from": start, "value": value}
+
+
+def runs(client, key: str) -> list[tuple]:
+    """Each of key's runs as its start, value and source."""
+    timeline = client.get("/timeline", params={"key": key}).json()["runs"]
+    return [
+        (datetime.fromisoformat(run["from"]), run["value"], run["source"])
+        for run in timeline
+    ]
+
+
+def test_edits_commit_through_the_api_with_the_message_as_source(new_client):
+    client = new_client()
     reply, model = run(
-        store,
-        calls(
-            (
-                "remember",
-                {
-                    "facts": [
-                        {
-                            "key": "city",
-                            "value": "Pune",
-                            "valid_from": "2026-02-01T00:00:00+05:30",
-                        }
-                    ]
-                },
-            )
-        ),
+        client,
+        calls(("edit", {"edits": [set_("city", "2026-02-01", "Pune")]})),
         say("Noted, thanks!"),
     )
 
     assert reply == agent.Reply(
         "Noted, thanks!", input_tokens=150, output_tokens=15, tool_calls=1
     )
-    assert store.latest().valid_at(SENT).get("city") == "Pune"
-    assert store.latest().blame("city").source == "msg-1"
+    assert tool_results(model) == [
+        'recorded as event 1; now:\ncity:\n"Pune" from 2026-02-01 (msg-1)'
+    ]
+    assert runs(client, "city") == [
+        (datetime.fromisoformat("2026-02-01T00:00:00Z"), "Pune", "msg-1")
+    ]
     assert (
         "[customer message msg-1, sent 2026-03-05T10:00:00+05:30]"
         in model.seen[0][-1].text
     )
 
 
-def test_store_errors_go_back_to_the_model(store):
+def test_a_date_means_midnight_utc_and_a_timestamp_keeps_its_offset(
+    new_client,
+):
+    client = new_client()
+    run(
+        client,
+        calls(
+            (
+                "edit",
+                {
+                    "edits": [
+                        set_("city", "2026-02-04", "Pune"),
+                        set_("phone", "2026-02-04T00:00:00+05:30", "123"),
+                    ]
+                },
+            )
+        ),
+        say("Noted."),
+    )
+
+    assert runs(client, "city")[0][0] == datetime.fromisoformat(
+        "2026-02-04T00:00:00Z"
+    )
+    assert runs(client, "phone")[0][0] == datetime.fromisoformat(
+        "2026-02-03T18:30:00Z"
+    )
+
+
+def test_rejected_edits_go_back_to_the_model(new_client):
+    client = new_client()
     reply, model = run(
-        store,
+        client,
+        calls(("edit", {"edits": [set_("shoe_size", "2026-03-05", 9)]})),
+        calls(("edit", {"edits": [set_("seats", "2026-03-05", "twelve")]})),
         calls(
             (
-                "remember",
+                "edit",
                 {
-                    "facts": [
-                        {
-                            "key": "shoe_size",
-                            "value": 9,
-                            "valid_from": "2026-03-05T10:00:00+05:30",
-                        }
+                    "edits": [
+                        {"op": "remove", "key": "city", "from": "2026-03-05"}
                     ]
                 },
             )
         ),
-        calls(
-            (
-                "remember",
-                {
-                    "facts": [
-                        {
-                            "key": "seats",
-                            "value": "twelve",
-                            "valid_from": "2026-03-05T10:00:00+05:30",
-                        }
-                    ]
-                },
-            )
-        ),
-        calls(("lookup", {"key": "city", "valid_at": "2026-03-05T10:00:00"})),
         say("Sorry, I couldn't save that."),
     )
 
-    errors = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
-    assert errors == [
+    assert tool_results(model) == [
         "error: 'shoe_size' is not a known attribute or note/<topic>",
         "error: seats takes int values, got 'twelve'",
-        (
-            "error: expected a datetime with a UTC offset, got "
-            "datetime.datetime(2026, 3, 5, 10, 0)"
-        ),
+        "refused: edit 1: no city run starts at 2026-03-05",
     ]
-    assert store.is_empty()
+    assert client.get("/keys").json() == []
     assert reply.text == "Sorry, I couldn't save that."
 
 
-def test_a_message_gets_a_bounded_number_of_tool_calls(store):
+def test_a_message_gets_a_bounded_number_of_tool_calls(new_client):
     looping = [
         calls(("facts", {})) for _ in range(agent.TOOL_CALLS_PER_MESSAGE + 2)
     ]
-    reply, model = run(store, *looping, say("done"))
+    reply, model = run(new_client(), *looping, say("done"))
 
     assert reply.tool_calls == agent.TOOL_CALLS_PER_MESSAGE + 1
     assert len(model.seen) == agent.TOOL_CALLS_PER_MESSAGE + 1
 
 
-def test_reads_take_valid_times_and_show_superseded_facts(store):
-    store.commit(
-        [agent._set(agent.Fact(key="plan", value="free", valid_from=SENT))],
-        source="msg-0",
-    )
-    store.commit(
-        [agent._set(agent.Fact(key="plan", value="pro", valid_from=SENT))],
-        source="msg-1",
-    )
+def test_reads_default_to_the_sent_date_and_show_corrected_values(
+    new_client,
+):
+    client = new_client()
+    for source, edit in [
+        ("msg-0", set_("plan", "2026-01-01T00:00:00Z", "free")),
+        ("msg-1", set_("plan", "2026-06-01T00:00:00Z", "pro")),
+        (
+            "msg-2",
+            {
+                "op": "move",
+                "key": "plan",
+                "from": "2026-06-01T00:00:00Z",
+                "to": "2026-05-01T00:00:00Z",
+            },
+        ),
+    ]:
+        response = client.post(
+            "/events", json={"source": source, "edits": [edit]}
+        )
+        assert response.status_code == 201, response.text
+
     _, model = run(
-        store,
+        client,
         calls(
+            ("facts", {}),
+            ("facts", {"on": "2026-05-15"}),
+            ("timeline", {"key": "plan"}),
             ("history", {"key": "plan"}),
-            ("lookup", {"key": "plan", "valid_at": "2026-01-01T00:00:00Z"}),
         ),
         say("free, then pro"),
-        text="What plan did we have before the correction?",
+        text="What plan were they on, and when did it change?",
     )
 
-    history, before = (
-        m.text for m in model.seen[-1] if isinstance(m, ToolMessage)
-    )
-    assert (
-        '"value": "free"' in history
-        and '"source": "msg-0"' in history
-        and '"value": "pro"' in history
-    )
-    assert before == "null"
+    assert tool_results(model) == [
+        'plan: "free"',
+        'plan: "pro"',
+        'plan:\n"free" from 2026-01-01 (msg-0)\n"pro" from 2026-05-01 (msg-2)',
+        (
+            'msg-0: set "free" from 2026-01-01\n'
+            'msg-1: set "pro" from 2026-06-01\n'
+            "msg-2: move 2026-06-01 to 2026-05-01"
+        ),
+    ]
