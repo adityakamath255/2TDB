@@ -15,14 +15,18 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from py2tdb.model import (
     Added,
     Changed,
+    ChangedSince,
     Delta,
+    Edit,
     EmptyCommit,
     Event,
     IdempotencyKeyReused,
     InvalidInput,
+    Move,
     OutOfRange,
     RecordedEdit,
     Refused,
+    Remove,
     Removed,
     Run,
     SearchUnavailable,
@@ -103,15 +107,126 @@ class DiffQuery(BaseModel, extra="forbid"):
         )
 
 
-class WriteIn(BaseModel, extra="forbid"):
+class SetEdit(BaseModel, extra="forbid"):
+    """Gives key value from `from` until the key's next run starts; null
+    ends the key.
+    """
+
+    op: Literal["set"]
     key: str
-    value: Value | None  # null ends the key
-    valid_from: AwareDatetime
+    from_: Annotated[AwareDatetime, Field(alias="from")]
+    value: Value | None
+
+    def edit(self) -> Edit:
+        return Set(self.key, self.from_, self.value)
+
+
+class MoveEdit(BaseModel, extra="forbid"):
+    """Moves the start of key's run at `from` to `to`."""
+
+    op: Literal["move"]
+    key: str
+    from_: Annotated[AwareDatetime, Field(alias="from")]
+    to: AwareDatetime
+
+    def edit(self) -> Edit:
+        return Move(self.key, self.from_, self.to)
+
+
+class RemoveEdit(BaseModel, extra="forbid"):
+    """Removes key's run at `from`."""
+
+    op: Literal["remove"]
+    key: str
+    from_: Annotated[AwareDatetime, Field(alias="from")]
+
+    def edit(self) -> Edit:
+        return Remove(self.key, self.from_)
+
+
+EditJson = Annotated[
+    SetEdit | MoveEdit | RemoveEdit, Field(discriminator="op")
+]
+
+
+def _edit_json(edit: Edit) -> SetEdit | MoveEdit | RemoveEdit:
+    match edit:
+        case Set(key, start, value):
+            return SetEdit.model_validate(
+                {"op": "set", "key": key, "from": start, "value": value}
+            )
+        case Move(key, start, to):
+            return MoveEdit.model_validate(
+                {"op": "move", "key": key, "from": start, "to": to}
+            )
+        case Remove(key, start):
+            return RemoveEdit.model_validate(
+                {"op": "remove", "key": key, "from": start}
+            )
 
 
 class CommitIn(BaseModel, extra="forbid"):
     source: str
-    writes: list[WriteIn]
+    based_on: Annotated[int, Field(ge=0)] | None = None
+    edits: list[EditJson]
+
+
+class RunOut(BaseModel):
+    """key's value from `from` until its next run starts, and the event
+    that recorded it there.
+    """
+
+    from_: Annotated[datetime, Field(alias="from")]
+    value: Value | None
+    event: int
+    committed_at: datetime
+    source: str
+
+    @classmethod
+    def of(cls, run: Run) -> RunOut:
+        return cls.model_validate(
+            {
+                "from": run.start,
+                "value": run.value,
+                "event": run.event_id,
+                "committed_at": run.committed_at,
+                "source": run.source,
+            }
+        )
+
+
+@dataclass(frozen=True)
+class EventOut:
+    id: int
+    committed_at: datetime
+    source: str
+    edits: list[EditJson]
+
+    @classmethod
+    def of(cls, event: Event) -> EventOut:
+        return cls(
+            event.id,
+            event.committed_at,
+            event.source,
+            [_edit_json(edit) for edit in event.edits],
+        )
+
+
+@dataclass(frozen=True)
+class HistoryEntry:
+    event: int
+    committed_at: datetime
+    source: str
+    edit: EditJson
+
+    @classmethod
+    def of(cls, entry: RecordedEdit) -> HistoryEntry:
+        return cls(
+            entry.event_id,
+            entry.committed_at,
+            entry.source,
+            _edit_json(entry.edit),
+        )
 
 
 @dataclass(frozen=True)
@@ -135,7 +250,14 @@ class ValueOut:
 class BlameOut:
     snapshot: SnapshotOut
     key: str
-    run: Run | None
+    run: RunOut | None
+
+
+@dataclass(frozen=True)
+class TimelineOut:
+    snapshot: SnapshotOut
+    key: str
+    runs: list[RunOut]
 
 
 @dataclass(frozen=True)
@@ -188,7 +310,10 @@ class DiffOut:
 
 @dataclass(frozen=True)
 class Committed:
+    """The event, and each edited key's runs right after it."""
+
     event: int
+    timelines: dict[str, list[RunOut]]
 
 
 _bearer = HTTPBearer(description="An API key from create_api_key.")
@@ -256,9 +381,13 @@ def create_app(
     @app.exception_handler(InvalidInput)
     @app.exception_handler(EmptyCommit)
     @app.exception_handler(IdempotencyKeyReused)
-    @app.exception_handler(Refused)
     def _unprocessable(request: Request, error: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=422)
+
+    @app.exception_handler(Refused)
+    @app.exception_handler(ChangedSince)
+    def _conflict(request: Request, error: Exception) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=409)
 
     @app.exception_handler(OutOfRange)
     def _not_found(request: Request, error: OutOfRange) -> JSONResponse:
@@ -289,25 +418,34 @@ def create_app(
             ),
         ] = None,
     ) -> Committed:
-        """Records the writes as one event.
+        """Applies the edits in order as one event.
 
-        A request that repeats an earlier one's Idempotency-Key gets the
-        earlier response and commits nothing; reusing the key for a
-        different source or writes gets 422.
+        A refused edit, or edits that together change nothing, get 409 and
+        commit nothing. So does a request with based_on, the event its
+        writer read (0 for an empty store), if one of its keys was edited
+        after that event. A request that repeats an earlier one's
+        Idempotency-Key gets the earlier response and commits nothing;
+        reusing the key for a different request gets 422.
         """
-        edits = [
-            Set(write.key, write.valid_from, write.value)
-            for write in body.writes
-        ]
+        edits = [edit.edit() for edit in body.edits]
+        event_id = store.commit(
+            edits,
+            source=body.source,
+            idempotency_key=idempotency_key,
+            based_on=body.based_on,
+        )
+        snapshot = store.at(event_id)
         return Committed(
-            store.commit(
-                edits, source=body.source, idempotency_key=idempotency_key
-            )
+            event_id,
+            {
+                key: [RunOut.of(run) for run in snapshot.timeline(key)]
+                for key in dict.fromkeys(edit.key for edit in edits)
+            },
         )
 
     @app.get("/events/{event_id}")
-    def event(event_id: int, reader: ReaderDep) -> Event:
-        return reader.event(event_id)
+    def event(event_id: int, reader: ReaderDep) -> EventOut:
+        return EventOut.of(reader.event(event_id))
 
     @app.get("/value")
     def value(query: Annotated[KeyAt, Query()], reader: ReaderDep) -> ValueOut:
@@ -320,9 +458,23 @@ def create_app(
     def blame(query: Annotated[KeyAt, Query()], reader: ReaderDep) -> BlameOut:
         """Returns the run deciding key's value, ended ones included."""
         snapshot = query.snapshot(reader)
+        run = snapshot.blame(query.key)
         return BlameOut(
-            SnapshotOut.of(snapshot), query.key, snapshot.blame(query.key)
+            SnapshotOut.of(snapshot),
+            query.key,
+            None if run is None else RunOut.of(run),
         )
+
+    @app.get("/timeline")
+    def timeline(
+        query: Annotated[KeyAt, Query()], reader: ReaderDep
+    ) -> TimelineOut:
+        """Returns key's runs as of the snapshot's event, at every valid
+        time.
+        """
+        snapshot = query.snapshot(reader)
+        runs = [RunOut.of(run) for run in snapshot.timeline(query.key)]
+        return TimelineOut(SnapshotOut.of(snapshot), query.key, runs)
 
     @app.get("/state")
     def state(query: Annotated[At, Query()], reader: ReaderDep) -> StateOut:
@@ -366,8 +518,9 @@ def create_app(
     @app.get("/history")
     def history(
         query: Annotated[KeyQuery, Query()], reader: ReaderDep
-    ) -> list[RecordedEdit]:
-        return reader.history(query.key)
+    ) -> list[HistoryEntry]:
+        """Returns every edit of key, in the order applied."""
+        return [HistoryEntry.of(entry) for entry in reader.history(query.key)]
 
     @app.get("/keys")
     def keys(reader: ReaderDep) -> list[str]:

@@ -36,19 +36,29 @@ Record that a customer lived in Mumbai from January and moved to Pune in October
 ```sh
 curl -X POST localhost:8000/events -H "Authorization: Bearer $KEY" -H 'content-type: application/json' -d '{
   "source": "msg-1",
-  "writes": [
-    {"key": "city", "value": "Mumbai", "valid_from": "2026-01-01T00:00:00Z"},
-    {"key": "city", "value": "Pune", "valid_from": "2026-10-01T00:00:00Z"}
+  "edits": [
+    {"op": "set", "key": "city", "from": "2026-01-01T00:00:00Z", "value": "Mumbai"},
+    {"op": "set", "key": "city", "from": "2026-10-01T00:00:00Z", "value": "Pune"}
   ]}'
+```
+
+The customer then says they moved in September, not October. Move the start, naming the event the correction was based on:
+
+```sh
+curl -X POST localhost:8000/events -H "Authorization: Bearer $KEY" -H 'content-type: application/json' -d '{
+  "source": "msg-2",
+  "based_on": 1,
+  "edits": [{"op": "move", "key": "city", "from": "2026-10-01T00:00:00Z", "to": "2026-09-01T00:00:00Z"}]}'
+# {"event":2,"timelines":{"city":[{"from":"2026-01-01T00:00:00Z","value":"Mumbai","event":1,...},{"from":"2026-09-01T00:00:00Z","value":"Pune","event":2,...}]}}
 ```
 
 Read it back now, and at a valid time in June:
 
 ```sh
 curl "localhost:8000/value?key=city" -H "Authorization: Bearer $KEY"
-# {"snapshot":{"event":1,"valid_at":"2026-11-26T08:03:32.432645Z"},"key":"city","value":"Pune"}
+# {"snapshot":{"event":2,"valid_at":"2026-11-26T08:03:32.432645Z"},"key":"city","value":"Pune"}
 curl "localhost:8000/value?key=city&valid_at=2026-06-01T00:00:00Z" -H "Authorization: Bearer $KEY"
-# {"snapshot":{"event":1,"valid_at":"2026-06-01T00:00:00Z"},"key":"city","value":"Mumbai"}
+# {"snapshot":{"event":2,"valid_at":"2026-06-01T00:00:00Z"},"key":"city","value":"Mumbai"}
 ```
 
 Every read of a snapshot returns its coordinates, and passing those coordinates back repeats the read exactly. The interactive API documentation is at `localhost:8000/docs`.
@@ -75,10 +85,11 @@ Reads take a snapshot as query parameters: `event` or `known_at` for the transac
 
 | Endpoint | Returns |
 |---|---|
-| `POST /events` | commits writes as one event: `{"source", "writes": [{"key", "value", "valid_from"}]}`, each a `Set` from `valid_from`; a `null` value ends the key |
+| `POST /events` | applies `{"source", "based_on", "edits": [...]}` as one event, and returns its number with each edited key's runs right after it; `based_on` is optional |
 | `GET /events/{id}` | an event with its edits |
 | `GET /value?key=` | a key's value at a snapshot |
 | `GET /blame?key=` | the run that decides that value, with its event and source |
+| `GET /timeline?key=` | a key's runs as of a snapshot's event, at every valid time |
 | `GET /history?key=` | every edit of a key, in the order applied |
 | `GET /state` | every key's value at a snapshot |
 | `GET /search?q=&limit=` | the values at a snapshot closest in meaning to `q`, if search is on |
@@ -86,7 +97,9 @@ Reads take a snapshot as query parameters: `event` or `known_at` for the transac
 | `GET /diff` | how two snapshots differ, given as `from_event`, `to_valid_at`, and so on |
 | `GET /keys` | every key that ever had a run |
 
-A commit may carry an `Idempotency-Key` header of up to 255 characters, such as a UUID, so that a client can retry it after a timeout. Repeating the request with the same key returns the event the first attempt committed and commits nothing. Using the key for a different source or writes is rejected with 422. Valid times compare as instants, so `+05:30` and `Z` for the same moment make the same request. Keys belong to a tenant and are stored with their events, so they never expire.
+Edits are `{"op": "set", "key", "from", "value"}` (a `null` value ends the key), `{"op": "move", "key", "from", "to"}` and `{"op": "remove", "key", "from"}`. A run's `from` is its start. A refused edit, edits that change nothing together, and a key edited after `based_on` get 409 with the reason, and commit nothing.
+
+A commit may carry an `Idempotency-Key` header of up to 255 characters, such as a UUID, so that a client can retry it after a timeout. Repeating the request with the same key returns the first attempt's response and commits nothing. Using the key for a different request is rejected with 422. Valid times compare as instants, so `+05:30` and `Z` for the same moment make the same request. Keys belong to a tenant and are stored with their events, so they never expire.
 
 The API calls a Python library, imported as `py2tdb` because a module name can't start with a digit. Its `Store` and read-only `Reader` offer the same operations.
 
