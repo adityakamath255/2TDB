@@ -127,10 +127,14 @@ The evaluation feeds 26 messages from one customer, January to October 2026, to 
 
 | System | current | past | corrected | All | Median s per question | $ per question | $ to ingest |
 |---|---|---|---|---|---|---|---|
-| 2TDB agent | 24/24 | 24/24 | 24/24 | 72/72 | 1.7 | 0.00048 | 0.0158 |
-| RAG baseline | 24/24 | 12/24 | 21/24 | 57/72 | 1.0 | 0.00009 | 0.0000 |
+| 2TDB agent | 24/24 | 24/24 | 24/24 | 72/72 | 2.2 | 0.00056 | 0.0218 |
+| RAG baseline | 24/24 | 12/24 | 21/24 | 57/72 | 1.1 | 0.00008 | 0.0000 |
 
-Counts are over three repeats on 27 Nov 2026, by an earlier version of the agent that called the store directly and could only set values, not move or remove runs. Ingesting means reading the 26 messages, once per repeat. The agent runs the model on each one, while the baseline only embeds them locally. The baseline's 15 misses are five questions it answered "unknown" in all three repeats. For each of them, five-message retrieval leaves out a message the answer needs, and for three it leaves out the first message. Run it with:
+Counts are over three repeats on 6 Dec 2026. Ingesting means reading the 26 messages, once per repeat. The agent runs the model on each one, while the baseline only embeds them locally. The baseline's 15 misses are five questions it answered "unknown" in all three repeats. For each of them, five-message retrieval leaves out a message the answer needs, and for three it leaves out the first message.
+
+The evaluation also checks the agent's corrections directly, in 24 cases. Each records a customer's history through the API, has the agent handle new messages, then reads the store at the dates that matter. Most cases are one message: a change, a wrong value, a wrong date, a schedule that slipped, something that never happened or that stopped, a temporary discount, a correction of an earlier correction, the same on a timeline of 24 runs, two at once, and vague wording ("it happened the week after"). The last is one customer's 15 messages, whose corrections build on each other. Over three repeats, 278 of 279 reads were right, and 71 of 72 case runs had every read right. The miss was "Small fix: we have 11 seats in total, not 12" in one repeat: the agent set 11 from the message's date instead of correcting the run that held 12. The agent's 38 messages cost $0.0375 per repeat.
+
+Run both with:
 
 ```sh
 docker compose up -d --wait db
@@ -176,7 +180,7 @@ CI runs the same tests on pushes to `main` and on pull requests, after `uv run r
 - Search ranks every key's current fact without an index, so its cost grows with the number of keys in a tenant, like `state` (about 20 ms at 1,000 keys).
 - A read walks past every withdrawn run that starts between the run it wants and the read time. At 1,000 keys of 200 runs, `state` took 18 ms with none withdrawn, 46 ms with every other run withdrawn, and 219 ms with each key's latest 100 withdrawn. Replacing a run's value doesn't add to this, only removing, moving or merging runs.
 - One tenant's commits run one at a time, so a stuck writer holds up that tenant until it times out.
-- The evaluation is one scripted customer and 24 questions. Its baseline retrieves five messages; with this few messages, putting all of them in the prompt would be a stronger baseline.
+- The evaluation is one scripted customer and 24 questions. The correction cases were also used to choose the correction model and write the agent's prompt, so they test the situations it was designed for rather than unseen ones. The baseline retrieves five messages; with this few messages, putting all of them in the prompt would be a stronger baseline.
 - The evaluation asks about the transaction axis only relative to a correction ("before the customer corrected it"), never as of a date. The agent's tools see each fact's source message but not when it arrived, and commit times are when the evaluation ran.
 - The agent's facts come from a fixed attribute list; anything else goes into free-text notes.
 - The agent doesn't send `based_on`, so two messages from one customer handled at the same time could each edit from a read the other has outdated. The evaluation and the seed handle one message at a time.

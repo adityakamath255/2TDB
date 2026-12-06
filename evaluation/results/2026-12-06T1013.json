@@ -1,0 +1,2213 @@
+{
+ "ingests": [
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "input_tokens": 185254,
+   "output_tokens": 6799
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "input_tokens": 0,
+   "output_tokens": 0
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "input_tokens": 185083,
+   "output_tokens": 6619
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "input_tokens": 0,
+   "output_tokens": 0
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "input_tokens": 184752,
+   "output_tokens": 6265
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "input_tokens": 0,
+   "output_tokens": 0
+  }
+ ],
+ "results": [
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-01",
+   "kind": "current",
+   "answer": "Bengaluru",
+   "correct": true,
+   "seconds": 1.8482739239989314,
+   "input_tokens": 4812,
+   "output_tokens": 55
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-02",
+   "kind": "current",
+   "answer": "enterprise",
+   "correct": true,
+   "seconds": 2.2453006879986788,
+   "input_tokens": 4959,
+   "output_tokens": 109
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-03",
+   "kind": "current",
+   "answer": "11",
+   "correct": true,
+   "seconds": 2.1879286379989935,
+   "input_tokens": 4800,
+   "output_tokens": 93
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-04",
+   "kind": "current",
+   "answer": "annual",
+   "correct": true,
+   "seconds": 1.909408108000207,
+   "input_tokens": 4823,
+   "output_tokens": 56
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-05",
+   "kind": "current",
+   "answer": "15",
+   "correct": true,
+   "seconds": 2.7763473319973855,
+   "input_tokens": 5196,
+   "output_tokens": 207
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-06",
+   "kind": "current",
+   "answer": "2027-04-01",
+   "correct": true,
+   "seconds": 2.1719595639988256,
+   "input_tokens": 4810,
+   "output_tokens": 59
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-07",
+   "kind": "current",
+   "answer": "WhatsApp",
+   "correct": true,
+   "seconds": 1.8224741889971483,
+   "input_tokens": 4811,
+   "output_tokens": 59
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-08",
+   "kind": "current",
+   "answer": "UPI",
+   "correct": true,
+   "seconds": 1.8759413459993084,
+   "input_tokens": 4767,
+   "output_tokens": 55
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-09",
+   "kind": "past",
+   "answer": "Mumbai",
+   "correct": true,
+   "seconds": 1.8467197919999307,
+   "input_tokens": 4828,
+   "output_tokens": 54
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-10",
+   "kind": "past",
+   "answer": "Pune",
+   "correct": true,
+   "seconds": 1.9938684280023153,
+   "input_tokens": 5030,
+   "output_tokens": 100
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-11",
+   "kind": "past",
+   "answer": "free",
+   "correct": true,
+   "seconds": 2.163955486001214,
+   "input_tokens": 4823,
+   "output_tokens": 93
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-12",
+   "kind": "past",
+   "answer": "pro",
+   "correct": true,
+   "seconds": 1.9322416649993102,
+   "input_tokens": 4823,
+   "output_tokens": 52
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-13",
+   "kind": "past",
+   "answer": "5",
+   "correct": true,
+   "seconds": 1.9027234029999818,
+   "input_tokens": 5018,
+   "output_tokens": 99
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-14",
+   "kind": "past",
+   "answer": "monthly",
+   "correct": true,
+   "seconds": 2.0140199130000838,
+   "input_tokens": 5041,
+   "output_tokens": 105
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-15",
+   "kind": "past",
+   "answer": "email",
+   "correct": true,
+   "seconds": 1.919344589998218,
+   "input_tokens": 5008,
+   "output_tokens": 102
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-16",
+   "kind": "past",
+   "answer": "No",
+   "correct": true,
+   "seconds": 1.9361894260000554,
+   "input_tokens": 4822,
+   "output_tokens": 54
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-17",
+   "kind": "corrected",
+   "answer": "2027-03-01",
+   "correct": true,
+   "seconds": 2.2831302609993145,
+   "input_tokens": 4968,
+   "output_tokens": 178
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-18",
+   "kind": "corrected",
+   "answer": "10",
+   "correct": true,
+   "seconds": 2.386890626003151,
+   "input_tokens": 4849,
+   "output_tokens": 188
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-19",
+   "kind": "corrected",
+   "answer": "+91 05550 12345",
+   "correct": true,
+   "seconds": 2.2081931049979175,
+   "input_tokens": 4818,
+   "output_tokens": 144
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-20",
+   "kind": "corrected",
+   "answer": "12",
+   "correct": true,
+   "seconds": 2.849954784996953,
+   "input_tokens": 5011,
+   "output_tokens": 182
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-21",
+   "kind": "corrected",
+   "answer": "Halliard & Pike",
+   "correct": true,
+   "seconds": 2.2633201299977372,
+   "input_tokens": 4819,
+   "output_tokens": 147
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-22",
+   "kind": "corrected",
+   "answer": "opps@halyardpike.example",
+   "correct": true,
+   "seconds": 2.7057891160002328,
+   "input_tokens": 4962,
+   "output_tokens": 146
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-23",
+   "kind": "corrected",
+   "answer": "operations manager",
+   "correct": true,
+   "seconds": 2.6425027110017254,
+   "input_tokens": 4957,
+   "output_tokens": 223
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 1,
+   "question": "q-24",
+   "kind": "corrected",
+   "answer": "card",
+   "correct": true,
+   "seconds": 2.2892875190009363,
+   "input_tokens": 4940,
+   "output_tokens": 168
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-01",
+   "kind": "current",
+   "answer": "Bengaluru",
+   "correct": true,
+   "seconds": 1.3119833159980772,
+   "input_tokens": 370,
+   "output_tokens": 84
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-02",
+   "kind": "current",
+   "answer": "enterprise",
+   "correct": true,
+   "seconds": 0.8544806699974288,
+   "input_tokens": 365,
+   "output_tokens": 6
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-03",
+   "kind": "current",
+   "answer": "11",
+   "correct": true,
+   "seconds": 0.8899327260005521,
+   "input_tokens": 352,
+   "output_tokens": 62
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-04",
+   "kind": "current",
+   "answer": "annual",
+   "correct": true,
+   "seconds": 0.994933760001004,
+   "input_tokens": 359,
+   "output_tokens": 77
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-05",
+   "kind": "current",
+   "answer": "15",
+   "correct": true,
+   "seconds": 0.8738509640024859,
+   "input_tokens": 352,
+   "output_tokens": 3
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-06",
+   "kind": "current",
+   "answer": "2027-04-01",
+   "correct": true,
+   "seconds": 1.861103675000777,
+   "input_tokens": 373,
+   "output_tokens": 247
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-07",
+   "kind": "current",
+   "answer": "WhatsApp",
+   "correct": true,
+   "seconds": 1.169091779000155,
+   "input_tokens": 345,
+   "output_tokens": 121
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-08",
+   "kind": "current",
+   "answer": "UPI",
+   "correct": true,
+   "seconds": 0.9016049160018156,
+   "input_tokens": 350,
+   "output_tokens": 5
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-09",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.0613329589978093,
+   "input_tokens": 361,
+   "output_tokens": 69
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-10",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.2158938260035939,
+   "input_tokens": 361,
+   "output_tokens": 75
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-11",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.6716399370016006,
+   "input_tokens": 377,
+   "output_tokens": 59
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-12",
+   "kind": "past",
+   "answer": "Pro",
+   "correct": true,
+   "seconds": 1.025400228001672,
+   "input_tokens": 385,
+   "output_tokens": 96
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-13",
+   "kind": "past",
+   "answer": "5",
+   "correct": true,
+   "seconds": 2.033835595997516,
+   "input_tokens": 360,
+   "output_tokens": 252
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-14",
+   "kind": "past",
+   "answer": "monthly",
+   "correct": true,
+   "seconds": 1.0292517410016444,
+   "input_tokens": 378,
+   "output_tokens": 65
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-15",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.1510138109988475,
+   "input_tokens": 369,
+   "output_tokens": 65
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-16",
+   "kind": "past",
+   "answer": "No",
+   "correct": true,
+   "seconds": 0.948615975001303,
+   "input_tokens": 376,
+   "output_tokens": 46
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-17",
+   "kind": "corrected",
+   "answer": "2027-03-01",
+   "correct": true,
+   "seconds": 1.057384698997339,
+   "input_tokens": 379,
+   "output_tokens": 78
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-18",
+   "kind": "corrected",
+   "answer": "10",
+   "correct": true,
+   "seconds": 1.3694139189974521,
+   "input_tokens": 369,
+   "output_tokens": 150
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-19",
+   "kind": "corrected",
+   "answer": "+91 05550 12345",
+   "correct": true,
+   "seconds": 1.3120071289995394,
+   "input_tokens": 373,
+   "output_tokens": 105
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-20",
+   "kind": "corrected",
+   "answer": "12",
+   "correct": true,
+   "seconds": 1.0066741470000125,
+   "input_tokens": 374,
+   "output_tokens": 73
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-21",
+   "kind": "corrected",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.507549325000582,
+   "input_tokens": 381,
+   "output_tokens": 152
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-22",
+   "kind": "corrected",
+   "answer": "opps@halyardpike.example",
+   "correct": true,
+   "seconds": 1.4272371080005541,
+   "input_tokens": 381,
+   "output_tokens": 185
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-23",
+   "kind": "corrected",
+   "answer": "operations manager",
+   "correct": true,
+   "seconds": 20.175923571998283,
+   "input_tokens": 373,
+   "output_tokens": 145
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 1,
+   "question": "q-24",
+   "kind": "corrected",
+   "answer": "card",
+   "correct": true,
+   "seconds": 1.2354107829996792,
+   "input_tokens": 349,
+   "output_tokens": 85
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-01",
+   "kind": "current",
+   "answer": "Bengaluru",
+   "correct": true,
+   "seconds": 1.899464991001878,
+   "input_tokens": 4812,
+   "output_tokens": 55
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-02",
+   "kind": "current",
+   "answer": "enterprise",
+   "correct": true,
+   "seconds": 2.115166600997327,
+   "input_tokens": 4976,
+   "output_tokens": 121
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-03",
+   "kind": "current",
+   "answer": "11",
+   "correct": true,
+   "seconds": 2.1212479759997223,
+   "input_tokens": 4818,
+   "output_tokens": 85
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-04",
+   "kind": "current",
+   "answer": "annual",
+   "correct": true,
+   "seconds": 1.9429872789987712,
+   "input_tokens": 4823,
+   "output_tokens": 56
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-05",
+   "kind": "current",
+   "answer": "15",
+   "correct": true,
+   "seconds": 2.0916687149983773,
+   "input_tokens": 4999,
+   "output_tokens": 121
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-06",
+   "kind": "current",
+   "answer": "2027-04-01",
+   "correct": true,
+   "seconds": 2.0884019330005685,
+   "input_tokens": 4810,
+   "output_tokens": 59
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-07",
+   "kind": "current",
+   "answer": "WhatsApp",
+   "correct": true,
+   "seconds": 1.968589903000975,
+   "input_tokens": 4811,
+   "output_tokens": 59
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-08",
+   "kind": "current",
+   "answer": "UPI",
+   "correct": true,
+   "seconds": 1.9746516459999839,
+   "input_tokens": 4767,
+   "output_tokens": 55
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-09",
+   "kind": "past",
+   "answer": "Mumbai",
+   "correct": true,
+   "seconds": 1.866850794001948,
+   "input_tokens": 4828,
+   "output_tokens": 54
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-10",
+   "kind": "past",
+   "answer": "Pune",
+   "correct": true,
+   "seconds": 2.3213149580005847,
+   "input_tokens": 5030,
+   "output_tokens": 100
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-11",
+   "kind": "past",
+   "answer": "free",
+   "correct": true,
+   "seconds": 1.9845006849973288,
+   "input_tokens": 4823,
+   "output_tokens": 51
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-12",
+   "kind": "past",
+   "answer": "pro",
+   "correct": true,
+   "seconds": 2.428052516999742,
+   "input_tokens": 4823,
+   "output_tokens": 52
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-13",
+   "kind": "past",
+   "answer": "5",
+   "correct": true,
+   "seconds": 2.079953555999964,
+   "input_tokens": 5036,
+   "output_tokens": 99
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-14",
+   "kind": "past",
+   "answer": "monthly",
+   "correct": true,
+   "seconds": 1.9212970869994024,
+   "input_tokens": 5041,
+   "output_tokens": 105
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-15",
+   "kind": "past",
+   "answer": "email",
+   "correct": true,
+   "seconds": 1.8773609689997102,
+   "input_tokens": 5008,
+   "output_tokens": 102
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-16",
+   "kind": "past",
+   "answer": "no",
+   "correct": true,
+   "seconds": 2.2481839879983454,
+   "input_tokens": 4822,
+   "output_tokens": 95
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-17",
+   "kind": "corrected",
+   "answer": "2027-03-01",
+   "correct": true,
+   "seconds": 2.641816747000121,
+   "input_tokens": 4856,
+   "output_tokens": 168
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-18",
+   "kind": "corrected",
+   "answer": "10",
+   "correct": true,
+   "seconds": 2.5009901720004564,
+   "input_tokens": 4972,
+   "output_tokens": 210
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-19",
+   "kind": "corrected",
+   "answer": "+91 05550 12345",
+   "correct": true,
+   "seconds": 2.575824724000995,
+   "input_tokens": 4818,
+   "output_tokens": 149
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-20",
+   "kind": "corrected",
+   "answer": "12",
+   "correct": true,
+   "seconds": 2.719251438997162,
+   "input_tokens": 5059,
+   "output_tokens": 236
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-21",
+   "kind": "corrected",
+   "answer": "Halliard & Pike",
+   "correct": true,
+   "seconds": 3.735257193999132,
+   "input_tokens": 7587,
+   "output_tokens": 305
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-22",
+   "kind": "corrected",
+   "answer": "opps@halyardpike.example",
+   "correct": true,
+   "seconds": 2.4612403879982594,
+   "input_tokens": 4934,
+   "output_tokens": 214
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-23",
+   "kind": "corrected",
+   "answer": "operations manager",
+   "correct": true,
+   "seconds": 2.742973415999586,
+   "input_tokens": 4916,
+   "output_tokens": 212
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 2,
+   "question": "q-24",
+   "kind": "corrected",
+   "answer": "card",
+   "correct": true,
+   "seconds": 3.468830744001025,
+   "input_tokens": 7397,
+   "output_tokens": 204
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-01",
+   "kind": "current",
+   "answer": "Bengaluru",
+   "correct": true,
+   "seconds": 0.9610215460015752,
+   "input_tokens": 370,
+   "output_tokens": 64
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-02",
+   "kind": "current",
+   "answer": "Enterprise",
+   "correct": true,
+   "seconds": 0.9703699630008487,
+   "input_tokens": 365,
+   "output_tokens": 80
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-03",
+   "kind": "current",
+   "answer": "11",
+   "correct": true,
+   "seconds": 1.0585810429984122,
+   "input_tokens": 352,
+   "output_tokens": 98
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-04",
+   "kind": "current",
+   "answer": "annual",
+   "correct": true,
+   "seconds": 1.0846383299976878,
+   "input_tokens": 359,
+   "output_tokens": 79
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-05",
+   "kind": "current",
+   "answer": "15",
+   "correct": true,
+   "seconds": 0.815977237001789,
+   "input_tokens": 352,
+   "output_tokens": 3
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-06",
+   "kind": "current",
+   "answer": "2027-04-01",
+   "correct": true,
+   "seconds": 1.3352068539970787,
+   "input_tokens": 373,
+   "output_tokens": 140
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-07",
+   "kind": "current",
+   "answer": "WhatsApp",
+   "correct": true,
+   "seconds": 1.0836059109969938,
+   "input_tokens": 345,
+   "output_tokens": 92
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-08",
+   "kind": "current",
+   "answer": "UPI",
+   "correct": true,
+   "seconds": 0.8156142899970291,
+   "input_tokens": 350,
+   "output_tokens": 5
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-09",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.0359114550010418,
+   "input_tokens": 361,
+   "output_tokens": 89
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-10",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.0883160670018697,
+   "input_tokens": 361,
+   "output_tokens": 97
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-11",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.1439867879998928,
+   "input_tokens": 377,
+   "output_tokens": 52
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-12",
+   "kind": "past",
+   "answer": "Pro",
+   "correct": true,
+   "seconds": 1.009568710000167,
+   "input_tokens": 385,
+   "output_tokens": 78
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-13",
+   "kind": "past",
+   "answer": "5",
+   "correct": true,
+   "seconds": 1.1099896569976409,
+   "input_tokens": 360,
+   "output_tokens": 151
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-14",
+   "kind": "past",
+   "answer": "monthly",
+   "correct": true,
+   "seconds": 1.126972776997718,
+   "input_tokens": 378,
+   "output_tokens": 62
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-15",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 0.8671722719991521,
+   "input_tokens": 369,
+   "output_tokens": 5
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-16",
+   "kind": "past",
+   "answer": "no",
+   "correct": true,
+   "seconds": 1.2445186450022447,
+   "input_tokens": 376,
+   "output_tokens": 107
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-17",
+   "kind": "corrected",
+   "answer": "2027-03-01",
+   "correct": true,
+   "seconds": 1.1194590820014128,
+   "input_tokens": 379,
+   "output_tokens": 98
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-18",
+   "kind": "corrected",
+   "answer": "10",
+   "correct": true,
+   "seconds": 1.1729671200009761,
+   "input_tokens": 369,
+   "output_tokens": 84
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-19",
+   "kind": "corrected",
+   "answer": "+91 05550 12345",
+   "correct": true,
+   "seconds": 1.2971542499981297,
+   "input_tokens": 373,
+   "output_tokens": 107
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-20",
+   "kind": "corrected",
+   "answer": "12",
+   "correct": true,
+   "seconds": 1.0664537659977213,
+   "input_tokens": 374,
+   "output_tokens": 86
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-21",
+   "kind": "corrected",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 2.0306593040004373,
+   "input_tokens": 381,
+   "output_tokens": 290
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-22",
+   "kind": "corrected",
+   "answer": "opps@halyardpike.example",
+   "correct": true,
+   "seconds": 1.1182378420016903,
+   "input_tokens": 381,
+   "output_tokens": 69
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-23",
+   "kind": "corrected",
+   "answer": "operations manager",
+   "correct": true,
+   "seconds": 1.3904894459992647,
+   "input_tokens": 373,
+   "output_tokens": 110
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 2,
+   "question": "q-24",
+   "kind": "corrected",
+   "answer": "Card",
+   "correct": true,
+   "seconds": 1.2169390070012014,
+   "input_tokens": 349,
+   "output_tokens": 82
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-01",
+   "kind": "current",
+   "answer": "Bengaluru",
+   "correct": true,
+   "seconds": 2.2632883719998063,
+   "input_tokens": 4812,
+   "output_tokens": 55
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-02",
+   "kind": "current",
+   "answer": "enterprise",
+   "correct": true,
+   "seconds": 1.8129723029996967,
+   "input_tokens": 4807,
+   "output_tokens": 54
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-03",
+   "kind": "current",
+   "answer": "11",
+   "correct": true,
+   "seconds": 2.4879482880023716,
+   "input_tokens": 4800,
+   "output_tokens": 96
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-04",
+   "kind": "current",
+   "answer": "annual",
+   "correct": true,
+   "seconds": 2.0416876540002704,
+   "input_tokens": 4823,
+   "output_tokens": 56
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-05",
+   "kind": "current",
+   "answer": "15",
+   "correct": true,
+   "seconds": 2.2637064150003425,
+   "input_tokens": 5203,
+   "output_tokens": 207
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-06",
+   "kind": "current",
+   "answer": "2027-04-01",
+   "correct": true,
+   "seconds": 2.304131706998305,
+   "input_tokens": 4810,
+   "output_tokens": 59
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-07",
+   "kind": "current",
+   "answer": "WhatsApp",
+   "correct": true,
+   "seconds": 1.9978526680024515,
+   "input_tokens": 4811,
+   "output_tokens": 59
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-08",
+   "kind": "current",
+   "answer": "UPI",
+   "correct": true,
+   "seconds": 2.119450179001433,
+   "input_tokens": 4767,
+   "output_tokens": 55
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-09",
+   "kind": "past",
+   "answer": "Mumbai",
+   "correct": true,
+   "seconds": 1.9193342509970535,
+   "input_tokens": 4828,
+   "output_tokens": 54
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-10",
+   "kind": "past",
+   "answer": "Pune",
+   "correct": true,
+   "seconds": 1.9577445120012271,
+   "input_tokens": 5032,
+   "output_tokens": 100
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-11",
+   "kind": "past",
+   "answer": "free",
+   "correct": true,
+   "seconds": 2.0176597719982965,
+   "input_tokens": 4823,
+   "output_tokens": 51
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-12",
+   "kind": "past",
+   "answer": "pro",
+   "correct": true,
+   "seconds": 2.0297961959986424,
+   "input_tokens": 4823,
+   "output_tokens": 52
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-13",
+   "kind": "past",
+   "answer": "5",
+   "correct": true,
+   "seconds": 1.9385641689987096,
+   "input_tokens": 5020,
+   "output_tokens": 99
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-14",
+   "kind": "past",
+   "answer": "monthly",
+   "correct": true,
+   "seconds": 2.10941974600064,
+   "input_tokens": 4896,
+   "output_tokens": 85
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-15",
+   "kind": "past",
+   "answer": "email",
+   "correct": true,
+   "seconds": 2.3491717869983404,
+   "input_tokens": 5010,
+   "output_tokens": 102
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-16",
+   "kind": "past",
+   "answer": "No",
+   "correct": true,
+   "seconds": 2.397000189001119,
+   "input_tokens": 4822,
+   "output_tokens": 94
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-17",
+   "kind": "corrected",
+   "answer": "2027-03-01",
+   "correct": true,
+   "seconds": 2.38604132600085,
+   "input_tokens": 4968,
+   "output_tokens": 174
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-18",
+   "kind": "corrected",
+   "answer": "10",
+   "correct": true,
+   "seconds": 2.9137063549969753,
+   "input_tokens": 5016,
+   "output_tokens": 170
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-19",
+   "kind": "corrected",
+   "answer": "+91 05550 12345",
+   "correct": true,
+   "seconds": 2.3669667760004813,
+   "input_tokens": 4818,
+   "output_tokens": 153
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-20",
+   "kind": "corrected",
+   "answer": "12",
+   "correct": true,
+   "seconds": 2.834581008002715,
+   "input_tokens": 5037,
+   "output_tokens": 244
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-21",
+   "kind": "corrected",
+   "answer": "Halliard & Pike",
+   "correct": true,
+   "seconds": 1.8794607879972318,
+   "input_tokens": 4836,
+   "output_tokens": 72
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-22",
+   "kind": "corrected",
+   "answer": "opps@halyardpike.example",
+   "correct": true,
+   "seconds": 2.536479809001321,
+   "input_tokens": 4934,
+   "output_tokens": 251
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-23",
+   "kind": "corrected",
+   "answer": "Operations Manager",
+   "correct": true,
+   "seconds": 3.5064986439974746,
+   "input_tokens": 7392,
+   "output_tokens": 179
+  },
+  {
+   "system": "2TDB agent",
+   "repeat": 3,
+   "question": "q-24",
+   "kind": "corrected",
+   "answer": "card",
+   "correct": true,
+   "seconds": 3.7402333970021573,
+   "input_tokens": 7340,
+   "output_tokens": 181
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-01",
+   "kind": "current",
+   "answer": "Bengaluru",
+   "correct": true,
+   "seconds": 1.1868098070008273,
+   "input_tokens": 370,
+   "output_tokens": 87
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-02",
+   "kind": "current",
+   "answer": "enterprise",
+   "correct": true,
+   "seconds": 1.2033413979988836,
+   "input_tokens": 365,
+   "output_tokens": 6
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-03",
+   "kind": "current",
+   "answer": "11",
+   "correct": true,
+   "seconds": 1.1426367620006204,
+   "input_tokens": 352,
+   "output_tokens": 84
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-04",
+   "kind": "current",
+   "answer": "annual",
+   "correct": true,
+   "seconds": 1.124316141998861,
+   "input_tokens": 359,
+   "output_tokens": 113
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-05",
+   "kind": "current",
+   "answer": "15",
+   "correct": true,
+   "seconds": 0.825854206999793,
+   "input_tokens": 352,
+   "output_tokens": 3
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-06",
+   "kind": "current",
+   "answer": "2027-04-01",
+   "correct": true,
+   "seconds": 1.7978695220008376,
+   "input_tokens": 373,
+   "output_tokens": 284
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-07",
+   "kind": "current",
+   "answer": "WhatsApp",
+   "correct": true,
+   "seconds": 1.0093527680000989,
+   "input_tokens": 345,
+   "output_tokens": 63
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-08",
+   "kind": "current",
+   "answer": "UPI",
+   "correct": true,
+   "seconds": 1.2270996709994506,
+   "input_tokens": 350,
+   "output_tokens": 5
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-09",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.1411628280002333,
+   "input_tokens": 361,
+   "output_tokens": 91
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-10",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 0.9820350289992348,
+   "input_tokens": 361,
+   "output_tokens": 81
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-11",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 0.9621693280023464,
+   "input_tokens": 377,
+   "output_tokens": 58
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-12",
+   "kind": "past",
+   "answer": "Pro",
+   "correct": true,
+   "seconds": 1.0802219870020053,
+   "input_tokens": 385,
+   "output_tokens": 78
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-13",
+   "kind": "past",
+   "answer": "5",
+   "correct": true,
+   "seconds": 1.839688441999897,
+   "input_tokens": 360,
+   "output_tokens": 231
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-14",
+   "kind": "past",
+   "answer": "monthly",
+   "correct": true,
+   "seconds": 1.0268106440016709,
+   "input_tokens": 378,
+   "output_tokens": 69
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-15",
+   "kind": "past",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 0.8762241990007169,
+   "input_tokens": 369,
+   "output_tokens": 47
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-16",
+   "kind": "past",
+   "answer": "No",
+   "correct": true,
+   "seconds": 0.8510635580023518,
+   "input_tokens": 376,
+   "output_tokens": 35
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-17",
+   "kind": "corrected",
+   "answer": "2027-03-01",
+   "correct": true,
+   "seconds": 1.2310373729997082,
+   "input_tokens": 379,
+   "output_tokens": 104
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-18",
+   "kind": "corrected",
+   "answer": "10",
+   "correct": true,
+   "seconds": 1.2612700479985506,
+   "input_tokens": 369,
+   "output_tokens": 77
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-19",
+   "kind": "corrected",
+   "answer": "+91 05550 12345",
+   "correct": true,
+   "seconds": 1.0225549679998949,
+   "input_tokens": 373,
+   "output_tokens": 107
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-20",
+   "kind": "corrected",
+   "answer": "12",
+   "correct": true,
+   "seconds": 1.0270489180002187,
+   "input_tokens": 374,
+   "output_tokens": 61
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-21",
+   "kind": "corrected",
+   "answer": "unknown",
+   "correct": false,
+   "seconds": 1.6868220269971061,
+   "input_tokens": 381,
+   "output_tokens": 239
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-22",
+   "kind": "corrected",
+   "answer": "opps@halyardpike.example",
+   "correct": true,
+   "seconds": 1.3147527140026796,
+   "input_tokens": 381,
+   "output_tokens": 164
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-23",
+   "kind": "corrected",
+   "answer": "Operations manager",
+   "correct": true,
+   "seconds": 1.3709984859997348,
+   "input_tokens": 373,
+   "output_tokens": 133
+  },
+  {
+   "system": "RAG baseline",
+   "repeat": 3,
+   "question": "q-24",
+   "kind": "corrected",
+   "answer": "Card",
+   "correct": true,
+   "seconds": 1.2374949139993987,
+   "input_tokens": 349,
+   "output_tokens": 81
+  }
+ ],
+ "table": "| System | current | past | corrected | All | Median s per question | $ per question | $ to ingest |\n|---|---|---|---|---|---|---|---|\n| 2TDB agent | 24/24 | 24/24 | 24/24 | 72/72 | 2.2 | 0.00056 | 0.0218 |\n| RAG baseline | 24/24 | 12/24 | 21/24 | 57/72 | 1.1 | 0.00008 | 0.0000 |\n\nCounts are correct answers over 3 repeats; ingest costs are per repeat; prices are $0.1/$0.5 per million input/output tokens.",
+ "corrections": [
+  {
+   "case": "change",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7508,
+   "output_tokens": 281
+  },
+  {
+   "case": "value fix",
+   "repeat": 1,
+   "reads": 1,
+   "misses": [],
+   "input_tokens": 7427,
+   "output_tokens": 275
+  },
+  {
+   "case": "slip",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7599,
+   "output_tokens": 325
+  },
+  {
+   "case": "slip, new value",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7814,
+   "output_tokens": 512
+  },
+  {
+   "case": "moved earlier",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7476,
+   "output_tokens": 216
+  },
+  {
+   "case": "moved later",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7494,
+   "output_tokens": 238
+  },
+  {
+   "case": "never true",
+   "repeat": 1,
+   "reads": 1,
+   "misses": [],
+   "input_tokens": 7557,
+   "output_tokens": 264
+  },
+  {
+   "case": "stopped",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7874,
+   "output_tokens": 385
+  },
+  {
+   "case": "promo",
+   "repeat": 1,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7742,
+   "output_tokens": 325
+  },
+  {
+   "case": "stacked",
+   "repeat": 1,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7700,
+   "output_tokens": 393
+  },
+  {
+   "case": "long: moved date",
+   "repeat": 1,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 8642,
+   "output_tokens": 252
+  },
+  {
+   "case": "long: value fix",
+   "repeat": 1,
+   "reads": 7,
+   "misses": [],
+   "input_tokens": 8611,
+   "output_tokens": 280
+  },
+  {
+   "case": "long: never true",
+   "repeat": 1,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 8746,
+   "output_tokens": 397
+  },
+  {
+   "case": "long: slip, new value",
+   "repeat": 1,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 9063,
+   "output_tokens": 650
+  },
+  {
+   "case": "two at once: fix and change",
+   "repeat": 1,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 7864,
+   "output_tokens": 362
+  },
+  {
+   "case": "two at once: promo and base",
+   "repeat": 1,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 8314,
+   "output_tokens": 643
+  },
+  {
+   "case": "vague: week after",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7726,
+   "output_tokens": 469
+  },
+  {
+   "case": "vague: forget a move",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 10669,
+   "output_tokens": 475
+  },
+  {
+   "case": "vague: relative change",
+   "repeat": 1,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7648,
+   "output_tokens": 409
+  },
+  {
+   "case": "vague: stopped",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7567,
+   "output_tokens": 319
+  },
+  {
+   "case": "vague: never ours",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7647,
+   "output_tokens": 416
+  },
+  {
+   "case": "vague: slip, new value",
+   "repeat": 1,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7875,
+   "output_tokens": 520
+  },
+  {
+   "case": "stacked, longer",
+   "repeat": 1,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 7647,
+   "output_tokens": 314
+  },
+  {
+   "case": "a year of messages",
+   "repeat": 1,
+   "reads": 23,
+   "misses": [],
+   "input_tokens": 117038,
+   "output_tokens": 5882
+  },
+  {
+   "case": "change",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7386,
+   "output_tokens": 218
+  },
+  {
+   "case": "value fix",
+   "repeat": 2,
+   "reads": 1,
+   "misses": [],
+   "input_tokens": 7625,
+   "output_tokens": 466
+  },
+  {
+   "case": "slip",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7649,
+   "output_tokens": 337
+  },
+  {
+   "case": "slip, new value",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 8035,
+   "output_tokens": 738
+  },
+  {
+   "case": "moved earlier",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7491,
+   "output_tokens": 245
+  },
+  {
+   "case": "moved later",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7575,
+   "output_tokens": 301
+  },
+  {
+   "case": "never true",
+   "repeat": 2,
+   "reads": 1,
+   "misses": [],
+   "input_tokens": 7677,
+   "output_tokens": 352
+  },
+  {
+   "case": "stopped",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7978,
+   "output_tokens": 435
+  },
+  {
+   "case": "promo",
+   "repeat": 2,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7780,
+   "output_tokens": 344
+  },
+  {
+   "case": "stacked",
+   "repeat": 2,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7592,
+   "output_tokens": 331
+  },
+  {
+   "case": "long: moved date",
+   "repeat": 2,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 8644,
+   "output_tokens": 255
+  },
+  {
+   "case": "long: value fix",
+   "repeat": 2,
+   "reads": 7,
+   "misses": [],
+   "input_tokens": 8625,
+   "output_tokens": 291
+  },
+  {
+   "case": "long: never true",
+   "repeat": 2,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 8701,
+   "output_tokens": 362
+  },
+  {
+   "case": "long: slip, new value",
+   "repeat": 2,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 9184,
+   "output_tokens": 688
+  },
+  {
+   "case": "two at once: fix and change",
+   "repeat": 2,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 7966,
+   "output_tokens": 380
+  },
+  {
+   "case": "two at once: promo and base",
+   "repeat": 2,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 8218,
+   "output_tokens": 612
+  },
+  {
+   "case": "vague: week after",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7649,
+   "output_tokens": 415
+  },
+  {
+   "case": "vague: forget a move",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 10919,
+   "output_tokens": 673
+  },
+  {
+   "case": "vague: relative change",
+   "repeat": 2,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7532,
+   "output_tokens": 294
+  },
+  {
+   "case": "vague: stopped",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7590,
+   "output_tokens": 318
+  },
+  {
+   "case": "vague: never ours",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7570,
+   "output_tokens": 338
+  },
+  {
+   "case": "vague: slip, new value",
+   "repeat": 2,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7882,
+   "output_tokens": 563
+  },
+  {
+   "case": "stacked, longer",
+   "repeat": 2,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 7677,
+   "output_tokens": 335
+  },
+  {
+   "case": "a year of messages",
+   "repeat": 2,
+   "reads": 23,
+   "misses": [],
+   "input_tokens": 116610,
+   "output_tokens": 5644
+  },
+  {
+   "case": "change",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7460,
+   "output_tokens": 259
+  },
+  {
+   "case": "value fix",
+   "repeat": 3,
+   "reads": 1,
+   "misses": [
+    [
+     "seats",
+     "2026-04-16",
+     12,
+     11
+    ]
+   ],
+   "input_tokens": 7506,
+   "output_tokens": 337
+  },
+  {
+   "case": "slip",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7623,
+   "output_tokens": 325
+  },
+  {
+   "case": "slip, new value",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7860,
+   "output_tokens": 556
+  },
+  {
+   "case": "moved earlier",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7537,
+   "output_tokens": 268
+  },
+  {
+   "case": "moved later",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7498,
+   "output_tokens": 240
+  },
+  {
+   "case": "never true",
+   "repeat": 3,
+   "reads": 1,
+   "misses": [],
+   "input_tokens": 7688,
+   "output_tokens": 348
+  },
+  {
+   "case": "stopped",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7884,
+   "output_tokens": 388
+  },
+  {
+   "case": "promo",
+   "repeat": 3,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7588,
+   "output_tokens": 333
+  },
+  {
+   "case": "stacked",
+   "repeat": 3,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7576,
+   "output_tokens": 331
+  },
+  {
+   "case": "long: moved date",
+   "repeat": 3,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 8642,
+   "output_tokens": 251
+  },
+  {
+   "case": "long: value fix",
+   "repeat": 3,
+   "reads": 7,
+   "misses": [],
+   "input_tokens": 8661,
+   "output_tokens": 302
+  },
+  {
+   "case": "long: never true",
+   "repeat": 3,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 8691,
+   "output_tokens": 329
+  },
+  {
+   "case": "long: slip, new value",
+   "repeat": 3,
+   "reads": 6,
+   "misses": [],
+   "input_tokens": 9199,
+   "output_tokens": 700
+  },
+  {
+   "case": "two at once: fix and change",
+   "repeat": 3,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 7924,
+   "output_tokens": 344
+  },
+  {
+   "case": "two at once: promo and base",
+   "repeat": 3,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 8214,
+   "output_tokens": 577
+  },
+  {
+   "case": "vague: week after",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7675,
+   "output_tokens": 396
+  },
+  {
+   "case": "vague: forget a move",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 10564,
+   "output_tokens": 475
+  },
+  {
+   "case": "vague: relative change",
+   "repeat": 3,
+   "reads": 3,
+   "misses": [],
+   "input_tokens": 7525,
+   "output_tokens": 314
+  },
+  {
+   "case": "vague: stopped",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7561,
+   "output_tokens": 310
+  },
+  {
+   "case": "vague: never ours",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 7653,
+   "output_tokens": 457
+  },
+  {
+   "case": "vague: slip, new value",
+   "repeat": 3,
+   "reads": 2,
+   "misses": [],
+   "input_tokens": 8022,
+   "output_tokens": 743
+  },
+  {
+   "case": "stacked, longer",
+   "repeat": 3,
+   "reads": 4,
+   "misses": [],
+   "input_tokens": 7641,
+   "output_tokens": 318
+  },
+  {
+   "case": "a year of messages",
+   "repeat": 3,
+   "reads": 23,
+   "misses": [],
+   "input_tokens": 116432,
+   "output_tokens": 5705
+  }
+ ],
+ "corrections_table": "| Case | Messages | Repeats with every read right | Reads right |\n|---|---|---|---|\n| change | 1 | 3/3 | 6/6 |\n| value fix | 1 | 2/3 | 2/3 |\n| slip | 1 | 3/3 | 6/6 |\n| slip, new value | 1 | 3/3 | 6/6 |\n| moved earlier | 1 | 3/3 | 6/6 |\n| moved later | 1 | 3/3 | 6/6 |\n| never true | 1 | 3/3 | 3/3 |\n| stopped | 1 | 3/3 | 6/6 |\n| promo | 1 | 3/3 | 9/9 |\n| stacked | 1 | 3/3 | 9/9 |\n| long: moved date | 1 | 3/3 | 18/18 |\n| long: value fix | 1 | 3/3 | 21/21 |\n| long: never true | 1 | 3/3 | 18/18 |\n| long: slip, new value | 1 | 3/3 | 18/18 |\n| two at once: fix and change | 1 | 3/3 | 12/12 |\n| two at once: promo and base | 1 | 3/3 | 12/12 |\n| vague: week after | 1 | 3/3 | 6/6 |\n| vague: forget a move | 1 | 3/3 | 6/6 |\n| vague: relative change | 1 | 3/3 | 9/9 |\n| vague: stopped | 1 | 3/3 | 6/6 |\n| vague: never ours | 1 | 3/3 | 6/6 |\n| vague: slip, new value | 1 | 3/3 | 6/6 |\n| stacked, longer | 1 | 3/3 | 12/12 |\n| a year of messages | 15 | 3/3 | 69/69 |\n\nCounts are over 3 repeats; the agent's messages cost $0.0375 per repeat."
+}
