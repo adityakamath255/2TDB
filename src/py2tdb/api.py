@@ -383,7 +383,6 @@ def from_environment() -> FastAPI:
     """
     match os.environ.get("PY2TDB_SEARCH", "on"):
         case "on":
-            # fastembed is an optional dependency
             from py2tdb.embedding import Embedder
 
             embed = Embedder()

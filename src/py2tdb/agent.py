@@ -37,8 +37,6 @@ from py2tdb.store import Reader, Snapshot, Store
 MODEL = "claude-haiku-5-5"
 TOOL_CALLS_PER_MESSAGE = 8
 
-# the facts the agent may record, with their types; free-text facts go
-# under note/<topic>
 ATTRIBUTES: dict[str, tuple[type, str]] = {
     "name": (str, "contact person's full name"),
     "email": (str, "email address"),
@@ -206,8 +204,6 @@ def search(
 
 
 def _store_error(error: Exception, request: object) -> str | None:
-    # store errors describe bad input, which the model can fix; anything
-    # else propagates
     return f"error: {error}" if isinstance(error, StoreError) else None
 
 

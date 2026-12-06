@@ -50,7 +50,6 @@ def test_reads_travel_on_both_time_axes(app, new_key):
     assert latest["snapshot"]["event"] == 2
     assert city(valid_at="2026-06-01T00:00:00Z")["value"] == "Mumbai"
     assert city(event=1)["value"] == "Mumbai"
-    # a snapshot's coordinates read it again exactly
     assert city(**latest["snapshot"]) == latest
 
 

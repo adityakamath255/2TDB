@@ -70,7 +70,6 @@ def test_corrections_splice_into_the_timeline(store):
     now = store.latest()
     assert now.valid_at(ts("2020-02-01T00:00:00Z")).get("x") == "a"
     assert now.valid_at(ts("2020-04-01T00:00:00Z")).get("x") == "c"
-    # the correction splices: it does not override past the next assertion
     assert now.valid_at(ts("2020-07-01T00:00:00Z")).get("x") == "b"
     assert store.at(2).valid_at(ts("2020-04-01T00:00:00Z")).get("x") == "a"
 
@@ -142,7 +141,6 @@ def test_diff_spans_both_axes_and_tells_types_apart(store):
     assert store.at(1).diff(now) == {
         "add": Added(4),
         "drop": Removed(3),
-        # 1 == True in Python, but they are different values here
         "flag": Changed(1, True),
     }
     assert now.valid_at(jan).diff(now.valid_at(jun)) == {"x": Changed(1, 2)}
@@ -182,7 +180,6 @@ def test_blame_names_the_assertion_in_force_and_its_source(store):
         == "message 2"
     )
 
-    # absent now, and blame names the deleting event
     assert now.get("x") is None
     gone = now.blame("x")
     assert (gone.event_id, gone.assertion.value) == (3, None)
@@ -216,7 +213,6 @@ def test_keys_list_every_key_ever_asserted_in_python_order(store):
     commit(store, *(Write.set(key, 0) for key in keys))
     commit(store, Write.delete("ab"))
 
-    # a deleted key still counts as ever-asserted
     assert store.keys() == sorted(keys)
     assert list(store.latest().state()) == sorted(set(keys) - {"ab"})
 
@@ -266,7 +262,6 @@ def test_commit_takes_any_iterable_and_rejects_empty_input(store):
     event = store.event(event_id)
     assert event_id == 1
     assert len(event.assertions) == 2
-    # writes without a valid time take effect when committed
     assert all(
         a.valid_from == event.committed_at and a.value is True
         for a in event.assertions
@@ -393,7 +388,6 @@ def test_tenants_cannot_see_each_others_history(new_store, connect_app):
     with pytest.raises(OutOfRange):
         b.event(1)
 
-    # a transaction that names no tenant sees no rows at all
     app = connect_app()
     assert app.execute("SELECT count(*) FROM changes").fetchall() == [(0,)]
 

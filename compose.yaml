@@ -38,8 +38,6 @@ services:
       interval: 2s
       retries: 15
 
-  # HTTPS in front of the app, for a public server: set COMPOSE_PROFILES=public
-  # and DOMAIN in .env
   caddy:
     image: caddy:2.11.9
     profiles: [public]

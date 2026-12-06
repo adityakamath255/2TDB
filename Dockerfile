@@ -1,6 +1,5 @@
 FROM python:3.14.8-slim-trixie
 COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /bin/uv
-# on or off: whether the image holds the embedding model and serves /search
 ARG SEARCH=on
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy FASTEMBED_CACHE_PATH=/app/models \
     PY2TDB_SEARCH=$SEARCH

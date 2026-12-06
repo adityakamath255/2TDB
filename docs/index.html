@@ -132,7 +132,6 @@
       color: var(--muted);
     }
 
-    /* the signature: a message ID wherever an answer cites its source */
     .msg {
       display: inline-block;
       padding: 0 6px;
@@ -876,8 +875,6 @@
               y: y1,
               width: Math.max(0, x2 - x1),
               height: h,
-              // neighbouring segments alternate two neutral steps; the
-              // segment at the selected point takes the accent
               fill: `var(--band-${drawn % 2 ? "b" : "a"})`,
             }),
           );
