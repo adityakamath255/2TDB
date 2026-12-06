@@ -170,3 +170,57 @@ RETURN (
 
 REVOKE EXECUTE ON FUNCTION api_key_tenant FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api_key_tenant TO pg2tdb_app;
+
+-- erasure is for data that must not be kept, and runs as the database owner.
+-- erase_key returns the event recording the erasure. the hashes of the
+-- requests that edited the key could confirm a guess at an erased value, so
+-- they become empty, and a retry of such a request fails as a reused
+-- idempotency key.
+CREATE FUNCTION erase_key(tenant_id bigint, erased text) RETURNS bigint
+LANGUAGE plpgsql AS $$
+DECLARE
+    event_id bigint;
+BEGIN
+    PERFORM pg_advisory_xact_lock(tenant_id);
+    IF NOT EXISTS (
+        SELECT FROM edits WHERE tenant = tenant_id AND key = erased
+    ) THEN
+        RAISE EXCEPTION 'tenant % has no key %', tenant_id, erased;
+    END IF;
+    UPDATE events SET request_hash = ''
+    WHERE tenant = tenant_id AND request_hash IS NOT NULL AND seq IN (
+        SELECT seq FROM edits WHERE tenant = tenant_id AND key = erased
+    );
+    DELETE FROM embeddings WHERE tenant = tenant_id AND key = erased;
+    DELETE FROM removals WHERE tenant = tenant_id AND key = erased;
+    DELETE FROM changes WHERE tenant = tenant_id AND key = erased;
+    DELETE FROM edits WHERE tenant = tenant_id AND key = erased;
+    INSERT INTO events (tenant, seq, committed_at, source)
+    SELECT tenant_id, max(seq) + 1,
+           greatest(clock_timestamp(), max(committed_at)),
+           'erased key ' || erased
+    FROM events WHERE tenant = tenant_id
+    RETURNING seq INTO event_id;
+    RETURN event_id;
+END
+$$;
+
+-- deletes a tenant with its history and API keys, leaving no record
+CREATE FUNCTION erase_tenant(tenant_id bigint) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(tenant_id);
+    DELETE FROM embeddings WHERE tenant = tenant_id;
+    DELETE FROM removals WHERE tenant = tenant_id;
+    DELETE FROM changes WHERE tenant = tenant_id;
+    DELETE FROM edits WHERE tenant = tenant_id;
+    DELETE FROM events WHERE tenant = tenant_id;
+    DELETE FROM api_keys WHERE tenant = tenant_id;
+    DELETE FROM tenants WHERE id = tenant_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'no tenant %', tenant_id;
+    END IF;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION erase_key, erase_tenant FROM PUBLIC;

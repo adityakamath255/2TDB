@@ -512,6 +512,43 @@ def test_idempotency_keys_are_short_nonempty_text(store, key):
     assert store.is_empty()
 
 
+def test_erasing_a_key_removes_it_from_every_snapshot(store, owner):
+    request = [Set("phone", JAN, "555-0100"), Set("city", JAN, "Pune")]
+    store.commit(request, source="msg-1", idempotency_key="k1")
+    commit(store, Move("phone", JAN, MAR))
+
+    [(erasure,)] = owner.execute(
+        "SELECT erase_key(%s, 'phone')", [store.tenant]
+    ).fetchall()
+
+    assert (erasure, store.event(erasure).source) == (3, "erased key phone")
+    assert store.history("phone") == []
+    assert store.at(1).state() == {"city": "Pune"}
+    assert store.keys() == ["city"]
+    with pytest.raises(IdempotencyKeyReused):
+        store.commit(request, source="msg-1", idempotency_key="k1")
+    with pytest.raises(psycopg.errors.RaiseException):
+        owner.execute("SELECT erase_key(%s, 'phone')", [store.tenant])
+
+
+def test_erasing_a_tenant_deletes_it_and_its_api_keys(new_store, owner):
+    a, b = new_store(), new_store()
+    commit(a, Set("x", JAN, 1))
+    commit(b, Set("x", JAN, 2))
+    owner.execute("SELECT create_api_key(%s, true)", [a.tenant])
+
+    owner.execute("SELECT erase_tenant(%s)", [a.tenant])
+
+    assert a.is_empty()
+    assert a.keys() == []
+    assert b.latest().get("x") == 2
+    assert owner.execute(
+        "SELECT (SELECT count(*) FROM tenants WHERE id = %(t)s)"
+        " + (SELECT count(*) FROM api_keys WHERE tenant = %(t)s)",
+        {"t": a.tenant},
+    ).fetchall() == [(0,)]
+
+
 def test_tenants_cannot_see_each_others_history(new_store, connect_app):
     a, b = new_store(), new_store()
     commit(a, Set("secret", JAN, 1))
@@ -550,7 +587,7 @@ def test_a_tenant_cannot_write_into_another(new_store, connect_app):
         )
 
 
-def test_the_app_cannot_rewrite_history(store, connect_app):
+def test_the_app_cannot_rewrite_or_erase_history(store, connect_app):
     commit(store, Set("x", JAN, 1))
     commit(store, Set("x", JAN, 2))
     app = connect_app()
@@ -560,6 +597,8 @@ def test_the_app_cannot_rewrite_history(store, connect_app):
         "DELETE FROM removals",
         "DELETE FROM edits",
         "DELETE FROM events",
+        f"SELECT erase_key({store.tenant}, 'x')",
+        f"SELECT erase_tenant({store.tenant})",
     ):
         with (
             pytest.raises(psycopg.errors.InsufficientPrivilege),
@@ -569,7 +608,7 @@ def test_the_app_cannot_rewrite_history(store, connect_app):
                 "SELECT set_config('app.tenant', %s, true)",
                 [str(store.tenant)],
             )
-            app.execute(statement)
+            app.execute(statement)  # pyright: ignore[reportArgumentType]
     assert store.latest().get("x") == 2
 
 
