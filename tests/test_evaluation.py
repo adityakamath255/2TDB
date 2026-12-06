@@ -3,7 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from evaluation.run import correct, evaluate, report
+from evaluation.corrections import CASES, read, record
+from evaluation.run import (
+    correct,
+    evaluate,
+    evaluate_corrections,
+    report,
+    report_corrections,
+)
 from evaluation.scenario import MESSAGES, QUESTIONS
 from py2tdb.agent import Reply
 
@@ -72,3 +79,58 @@ def test_the_demo_page_quotes_the_scenario_messages():
         }
         for message in MESSAGES
     }
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+def test_each_correction_case_needs_its_messages_and_accepts_a_right_write(
+    case, new_client
+):
+    client = new_client()
+    record(client, case)
+    assert read(client, case) != case.expected
+    for message, edits in zip(case.messages, case.correct, strict=True):
+        client.post(
+            "/events", json={"source": message.id, "edits": edits}
+        ).raise_for_status()
+    assert read(client, case) == case.expected
+
+
+def test_a_correction_case_is_right_only_when_every_read_is(new_client):
+    right_writes = {
+        (case.name, message.id): edits
+        for case in CASES
+        for message, edits in zip(case.messages, case.correct, strict=True)
+    }
+    clients = 0
+
+    def memory_agent(client):
+        nonlocal clients
+        clients += 1
+        case = CASES[(clients - 1) % len(CASES)]
+        first_repeat = clients <= len(CASES)
+
+        def respond(message):
+            if first_repeat:
+                client.post(
+                    "/events",
+                    json={
+                        "source": message.id,
+                        "edits": right_writes[case.name, message.id],
+                    },
+                ).raise_for_status()
+            return Reply("done", 1000, 100, 1)
+
+        return respond
+
+    results = evaluate_corrections(2, new_client, memory_agent)
+
+    assert [not r.misses for r in results] == [True] * len(CASES) + [
+        False
+    ] * len(CASES)
+    table = report_corrections(results)
+    # with no write, "free" on 2026-05-01 is still right
+    assert "| change | 1 | 1/2 | 3/4 |" in table
+    assert "| a year of messages | 15 | 1/2 |" in table
+    # 38 messages of 1,000 input and 100 output tokens:
+    # 38 * (1000 * 0.10 + 100 * 0.50) / 1e6
+    assert "$0.0057 per repeat" in table

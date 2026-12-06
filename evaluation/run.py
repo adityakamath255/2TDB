@@ -4,7 +4,8 @@
     ANTHROPIC_API_KEY=... uv run python -m evaluation.run
 
 Each repeat feeds the scenario's messages to the 2TDB agent and to the
-baseline, then asks both every question. The agent works on a fresh tenant
+baseline, then asks both every question. It then runs each correction case
+on the agent and reads the store. The agent works on a fresh tenant per run
 through the HTTP API, served in-process. Results go to
 evaluation/results/<time>.json.
 """
@@ -29,11 +30,13 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 
 from evaluation import baseline
+from evaluation.corrections import CASES, read, record
 from evaluation.scenario import MESSAGES, QUESTIONS, Kind
 from py2tdb import agent, install
 from py2tdb.agent import Message, Reply
 from py2tdb.api import create_app
 from py2tdb.embedding import Embedder
+from py2tdb.model import Value
 from py2tdb.store import Embed
 
 SERVER = os.environ.get(
@@ -51,7 +54,9 @@ INPUT_PRICE, OUTPUT_PRICE = 0.10, 0.50
 type Responder = Callable[[Message], Reply]
 
 
-def _dollars(usage: Iterable[Result] | Iterable[Ingest]) -> float:
+def _dollars(
+    usage: Iterable[Result] | Iterable[Ingest] | Iterable[Correction],
+) -> float:
     return (
         sum(
             u.input_tokens * INPUT_PRICE + u.output_tokens * OUTPUT_PRICE
@@ -232,6 +237,77 @@ def report(ingests: list[Ingest], results: list[Result]) -> str:
     return "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class Correction:
+    """One repeat of a correction case. misses holds each wrong read as
+    (key, date, value read, value expected).
+    """
+
+    case: str
+    repeat: int
+    reads: int
+    misses: list[tuple[str, str, Value | None, Value | None]]
+    input_tokens: int
+    output_tokens: int
+
+
+def evaluate_corrections(
+    repeats: int,
+    new_client: Callable[[], httpx2.Client],
+    memory_agent: Callable[[httpx2.Client], Responder],
+) -> list[Correction]:
+    """Runs every correction case on a fresh tenant per repeat."""
+    results = []
+    for repeat in range(1, repeats + 1):
+        for case in CASES:
+            client = new_client()
+            record(client, case)
+            respond = memory_agent(client)
+            replies = [respond(message) for message in case.messages]
+            found = read(client, case)
+            results.append(
+                Correction(
+                    case.name,
+                    repeat,
+                    len(case.expected),
+                    [
+                        (key, day, found[key, day], expected)
+                        for (key, day), expected in case.expected.items()
+                        if found[key, day] != expected
+                    ],
+                    sum(r.input_tokens for r in replies),
+                    sum(r.output_tokens for r in replies),
+                )
+            )
+    return results
+
+
+def report_corrections(results: list[Correction]) -> str:
+    """Returns a Markdown table: per case, the repeats with every read
+    right and the reads right.
+    """
+    lines = [
+        "| Case | Messages | Repeats with every read right | Reads right |",
+        "|---|---|---|---|",
+    ]
+    messages = {case.name: len(case.messages) for case in CASES}
+    for case in dict.fromkeys(r.case for r in results):
+        mine = [r for r in results if r.case == case]
+        right = sum(not r.misses for r in mine)
+        reads = sum(r.reads for r in mine)
+        missed = sum(len(r.misses) for r in mine)
+        lines.append(
+            f"| {case} | {messages[case]} | {right}/{len(mine)} "
+            f"| {reads - missed}/{reads} |"
+        )
+    repeats = len({r.repeat for r in results})
+    lines.append(
+        f"\nCounts are over {repeats} repeats; the agent's messages cost "
+        f"${_dollars(results) / repeats:.4f} per repeat."
+    )
+    return "\n".join(lines)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -262,7 +338,11 @@ def main() -> None:
         ingests, results = evaluate(
             args.repeats, new_client, memory_agent, rag
         )
+        corrections = evaluate_corrections(
+            args.repeats, new_client, memory_agent
+        )
     table = report(ingests, results)
+    corrections_table = report_corrections(corrections)
     RESULTS.mkdir(exist_ok=True)
     path = RESULTS / f"{datetime.now(UTC):%Y-%m-%dT%H%M}.json"
     path.write_text(
@@ -271,11 +351,15 @@ def main() -> None:
                 "ingests": [asdict(i) for i in ingests],
                 "results": [asdict(r) for r in results],
                 "table": table,
+                "corrections": [asdict(c) for c in corrections],
+                "corrections_table": corrections_table,
             },
             indent=1,
         )
     )
     print(table)
+    print()
+    print(corrections_table)
     print(f"\nwrote {path}")
 
 
