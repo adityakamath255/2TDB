@@ -12,19 +12,24 @@ import psycopg
 
 from py2tdb.model import (
     Added,
-    Assertion,
     Changed,
+    ChangedSince,
     Delta,
+    Edit,
     EmptyCommit,
     Event,
     IdempotencyKeyReused,
     InvalidInput,
+    Move,
     OutOfRange,
-    RecordedAssertion,
+    RecordedEdit,
+    Refused,
+    Remove,
     Removed,
+    Run,
     SearchUnavailable,
+    Set,
     Value,
-    Write,
     aware,
     check_idempotency_key,
     check_source,
@@ -36,9 +41,11 @@ _EMBEDDING_BATCH = 256
 
 type Embed = Callable[[Sequence[str]], Sequence[Sequence[float]]]
 
+# a key's runs, start to value
+type Timeline = dict[datetime, Value | None]
+
 # every key once, ascending, with one index probe per key; SELECT DISTINCT
-# reads every assertion and measured 4.5x slower at 1,000 keys of 200
-# assertions each
+# reads every row and measured 4.5x slower at 1,000 keys of 200 rows each
 _KEYS = t"""
     WITH RECURSIVE keys (key) AS (
         (SELECT key FROM changes ORDER BY key LIMIT 1)
@@ -115,6 +122,29 @@ def _encode(
             return ("str", None, None, None, value)
 
 
+# the columns of edits from op on
+def _edit_columns(edit: Edit) -> tuple:
+    match edit:
+        case Set(key, start, value):
+            return ("set", key, start, None, *_encode(value))
+        case Move(key, start, to):
+            return ("move", key, start, to, *[None] * 5)
+        case Remove(key, start):
+            return ("remove", key, start, None, *[None] * 5)
+
+
+# expects columns: op, key, valid, moved_to, then _decode's
+def _edit(columns: Sequence) -> Edit:
+    op, key, valid, moved_to, *value = columns
+    match op:
+        case "set":
+            return Set(key, valid, _decode(value))
+        case "move":
+            return Move(key, valid, moved_to)
+        case _:
+            return Remove(key, valid)
+
+
 def _text(key: str, value: Value) -> str:
     return f"{key}: {value}"
 
@@ -125,23 +155,16 @@ def _vector(vector: Sequence[float]) -> str:
 
 # stored with each event committed under an idempotency key, so a change to
 # this encoding makes a retry of an earlier request fail as a reused key.
-# writes keep their order, since the last of two writes to one key and
-# valid time wins; valid times compare as instants.
-def _request_hash(source: str, writes: Sequence[Write]) -> bytes:
-    request = [
-        source,
-        [
-            [
-                write.key,
-                *_encode(write.value),
-                None
-                if write.valid_from is None
-                else write.valid_from.astimezone(UTC).isoformat(),
-            ]
-            for write in writes
-        ],
-    ]
-    return hashlib.sha256(json.dumps(request).encode()).digest()
+# edits keep their order, which decides their effect; times compare as
+# instants.
+def _request_hash(
+    source: str, edits: Sequence[Edit], based_on: int | None
+) -> bytes:
+    request = [source, based_on, [_edit_columns(edit) for edit in edits]]
+    encoded = json.dumps(
+        request, default=lambda time: time.astimezone(UTC).isoformat()
+    )
+    return hashlib.sha256(encoded.encode()).digest()
 
 
 # expects columns: kind, bool_value, int_value, float_value, str_value
@@ -155,12 +178,79 @@ def _value(columns: Sequence) -> Value:
     return values[_KINDS.index(kind)]
 
 
-# expects columns: key, valid, seq, committed_at, source, then _decode's
-def _recorded(row: tuple) -> RecordedAssertion:
-    key, valid, seq, committed_at, source, *value = row
-    return RecordedAssertion(
-        seq, committed_at, source, Assertion(key, valid, _decode(value))
-    )
+# expects columns: valid, seq, committed_at, source, then _decode's
+def _run(row: tuple) -> Run:
+    valid, seq, committed_at, source, *value = row
+    return Run(valid, _decode(value), seq, committed_at, source)
+
+
+def _same(a: Value | None, b: Value | None) -> bool:
+    """Whether a and b are the same value; 1, 1.0 and True all differ."""
+    return type(a) is type(b) and a == b
+
+
+def _show_time(time: datetime) -> str:
+    """time in UTC, as a date if it is midnight UTC."""
+    utc = time.astimezone(UTC)
+    midnight = utc.replace(hour=0, minute=0, second=0, microsecond=0)
+    return utc.date().isoformat() if utc == midnight else utc.isoformat()
+
+
+def _merged(timeline: Timeline) -> Timeline:
+    """timeline without the runs that equal the run before them; before the
+    first run, a key has no value.
+    """
+    merged: Timeline = {}
+    before = None
+    for start in sorted(timeline):
+        if not _same(timeline[start], before):
+            merged[start] = before = timeline[start]
+    return merged
+
+
+def _equal(a: Timeline, b: Timeline) -> bool:
+    return a.keys() == b.keys() and all(_same(a[s], b[s]) for s in a)
+
+
+def _apply(timeline: Timeline, edit: Edit) -> Timeline:
+    """Returns timeline after edit.
+
+    Raises Refused if edit names a start that timeline lacks, moves a run
+    onto or past another run's start, or leaves the key's value the same at
+    every valid time.
+    """
+    key = edit.key
+    edited = dict(timeline)
+    unchanged = f"{key} would read the same at every valid time"
+    match edit:
+        case Set(_, start, value):
+            edited[start] = value
+            unchanged = (
+                f"{key} is already {json.dumps(value)} at {_show_time(start)}"
+            )
+        case Move(_, start) | Remove(_, start) if start not in timeline:
+            raise Refused(f"no {key} run starts at {_show_time(start)}")
+        case Move(_, start, to):
+            if to != start and to in timeline:
+                raise Refused(
+                    f"a {key} run already starts at {_show_time(to)}"
+                )
+            passed = [
+                s for s in timeline if min(start, to) < s < max(start, to)
+            ]
+            if passed:
+                nearest = min(passed, key=lambda s: abs(s - start))
+                raise Refused(
+                    f"moving the {key} run at {_show_time(start)} to "
+                    f"{_show_time(to)} would pass the run at "
+                    f"{_show_time(nearest)}; remove it and set it instead"
+                )
+            edited[to] = edited.pop(start)
+        case Remove(_, start):
+            del edited[start]
+    if _equal(_merged(timeline), _merged(edited)):
+        raise Refused(f"{unchanged}; this edit changes nothing")
+    return edited
 
 
 class Reader:
@@ -246,8 +336,8 @@ class Reader:
         return Snapshot(self, event_id, now)
 
     def event(self, event_id: int) -> Event:
-        """Returns an event and its assertions; raises OutOfRange if there is
-        no such event.
+        """Returns an event and its edits; raises OutOfRange if there is no
+        such event.
         """
         with self._transaction() as db:
             row = db.execute(t"""
@@ -255,43 +345,39 @@ class Reader:
             """).fetchone()
             if row is None:
                 raise OutOfRange(event_id, self._length(db))
-            assertions = db.execute(t"""
-                SELECT key, valid,
+            edits = db.execute(t"""
+                SELECT op, key, valid, moved_to,
                        kind, bool_value, int_value, float_value, str_value
-                FROM changes WHERE seq = {event_id}
-                ORDER BY key, valid
+                FROM edits WHERE seq = {event_id}
+                ORDER BY position
             """).fetchall()
         committed_at, source = row
-        return Event(
-            event_id,
-            committed_at,
-            source,
-            tuple(
-                Assertion(key, valid, _decode(value))
-                for key, valid, *value in assertions
-            ),
-        )
+        return Event(event_id, committed_at, source, tuple(map(_edit, edits)))
 
     def keys(self) -> list[str]:
-        """Returns the sorted keys ever asserted, deleted ones included."""
+        """Returns the sorted keys that ever had a run, ended ones included."""
         with self._transaction() as db:
             rows = db.execute(
                 t"{_KEYS:q} SELECT key FROM keys WHERE key IS NOT NULL"
             ).fetchall()
         return [key for (key,) in rows]
 
-    def history(self, key: str) -> list[RecordedAssertion]:
-        """Returns every assertion recorded for key, in commit order."""
+    def history(self, key: str) -> list[RecordedEdit]:
+        """Returns every edit of key, in the order applied."""
         with self._transaction() as db:
             rows = db.execute(t"""
-                SELECT c.key, c.valid, c.seq, e.committed_at, e.source,
-                       c.kind, c.bool_value, c.int_value, c.float_value,
-                       c.str_value
-                FROM changes c JOIN events e USING (tenant, seq)
-                WHERE c.key = {key}
-                ORDER BY c.seq, c.valid
+                SELECT e.seq, ev.committed_at, ev.source,
+                       e.op, e.key, e.valid, e.moved_to,
+                       e.kind, e.bool_value, e.int_value, e.float_value,
+                       e.str_value
+                FROM edits e JOIN events ev USING (tenant, seq)
+                WHERE e.key = {key}
+                ORDER BY e.seq, e.position
             """).fetchall()
-        return [_recorded(row) for row in rows]
+        return [
+            RecordedEdit(seq, committed_at, source, _edit(columns))
+            for seq, committed_at, source, *columns in rows
+        ]
 
 
 class Store(Reader):
@@ -299,45 +385,37 @@ class Store(Reader):
 
     def commit(
         self,
-        writes: Iterable[Write],
+        edits: Iterable[Edit],
         *,
         source: str,
         idempotency_key: str | None = None,
+        based_on: int | None = None,
     ) -> int:
-        """Records writes as one event and returns its ID.
+        """Applies edits in order as one event and returns its ID.
 
-        Writes without a valid time take effect at the commit time. When
-        several writes share a key and valid time, the last one wins. Raises
-        EmptyCommit for no writes, before touching the database. With search
-        on, also records each new fact's embedding.
+        After the last edit, each run that equals the run before it merges
+        into it. Raises EmptyCommit for no edits, before touching the
+        database, and Refused, recording nothing, if an edit is refused or
+        the edits together change nothing. With search on, also records each
+        new run's embedding.
+
+        With based_on, raises ChangedSince if an edit of one of the keys
+        edited here was committed after event based_on (0 for an empty
+        store), and OutOfRange if there is no such event.
 
         If this tenant already committed under idempotency_key, returns that
         event and records nothing, or raises IdempotencyKeyReused if that
-        event came from a different source or writes.
+        event came from a different request.
         """
-        writes = list(writes)
-        if not writes:
+        edits = list(edits)
+        if not edits:
             raise EmptyCommit()
         check_source(source)
         request_hash = None
         if idempotency_key is not None:
             check_idempotency_key(idempotency_key)
-            request_hash = _request_hash(source, writes)
-        vectors: list[str | None] = [None] * len(writes)
-        if self._embed is not None:
-            embedded = iter(
-                self._embed(
-                    [
-                        _text(w.key, w.value)
-                        for w in writes
-                        if w.value is not None
-                    ]
-                )
-            )
-            vectors = [
-                None if w.value is None else _vector(next(embedded))
-                for w in writes
-            ]
+            request_hash = _request_hash(source, edits, based_on)
+        keys = list(dict.fromkeys(edit.key for edit in edits))
         with self._transaction(read_only=False) as db:
             db.execute(t"SELECT pg_advisory_xact_lock({self.tenant}::bigint)")
             # under the lock, so a concurrent retry waits for the first
@@ -352,24 +430,87 @@ class Store(Reader):
                     if earlier_hash != request_hash:
                         raise IdempotencyKeyReused(idempotency_key)
                     return event_id
-            [(event_id, committed_at)] = db.execute(t"""
+            if based_on is not None:
+                length = self._length(db)
+                if not 0 <= based_on <= length:
+                    raise OutOfRange(based_on, length)
+                changed = db.execute(t"""
+                    SELECT DISTINCT key FROM edits
+                    WHERE key = ANY({keys}) AND seq > {based_on}
+                    ORDER BY key
+                """).fetchall()
+                if changed:
+                    raise ChangedSince([key for (key,) in changed], based_on)
+            [(event_id,)] = db.execute(t"""
                 INSERT INTO events
                     (seq, committed_at, source, idempotency_key, request_hash)
                 SELECT coalesce(max(seq), 0) + 1,
                        greatest(clock_timestamp(), max(committed_at)),
                        {source}, {idempotency_key}, {request_hash}
                 FROM events
-                RETURNING seq, committed_at
+                RETURNING seq
             """).fetchall()
-            last_writes = {
-                (
-                    write.key,
-                    committed_at
-                    if write.valid_from is None
-                    else write.valid_from,
-                ): (write.value, vector)
-                for write, vector in zip(writes, vectors, strict=True)
+            live: dict[str, dict[datetime, tuple[Value | None, int]]] = {
+                key: {} for key in keys
             }
+            for key, valid, seq, *value in db.execute(t"""
+                SELECT c.key, c.valid, c.seq,
+                       c.kind, c.bool_value, c.int_value, c.float_value,
+                       c.str_value
+                FROM changes c
+                WHERE c.key = ANY({keys}) AND NOT EXISTS (
+                    SELECT FROM removals r
+                    WHERE (r.tenant, r.key, r.valid, r.seq)
+                        = (c.tenant, c.key, c.valid, c.seq)
+                )
+            """):
+                live[key][valid] = (_decode(value), seq)
+            timelines = {
+                key: {start: value for start, (value, _) in runs.items()}
+                for key, runs in live.items()
+            }
+            for position, edit in enumerate(edits, 1):
+                try:
+                    timelines[edit.key] = _apply(timelines[edit.key], edit)
+                except Refused as error:
+                    raise Refused(f"edit {position}: {error}") from None
+            removed: list[tuple[str, datetime, int]] = []
+            added: list[tuple[str, datetime, Value | None]] = []
+            for key in keys:
+                runs, merged = live[key], _merged(timelines[key])
+                removed += [
+                    (key, start, seq)
+                    for start, (value, seq) in runs.items()
+                    if start not in merged or not _same(merged[start], value)
+                ]
+                added += [
+                    (key, start, value)
+                    for start, value in merged.items()
+                    if start not in runs or not _same(runs[start][0], value)
+                ]
+            if not removed and not added:
+                raise Refused(
+                    "the edits cancel out; this write changes nothing"
+                )
+            db.cursor().executemany(
+                """
+                INSERT INTO edits
+                    (seq, position, op, key, valid, moved_to, kind,
+                     bool_value, int_value, float_value, str_value)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    (event_id, position, *_edit_columns(edit))
+                    for position, edit in enumerate(edits)
+                ],
+            )
+            db.cursor().executemany(
+                """
+                INSERT INTO removals (key, valid, seq, removed_seq)
+                VALUES (%s, %s, %s, %s)
+                """,
+                [(*run, event_id) for run in removed],
+            )
             db.cursor().executemany(
                 """
                 INSERT INTO changes
@@ -378,21 +519,29 @@ class Store(Reader):
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 [
-                    (event_id, key, valid, *_encode(value))
-                    for (key, valid), (value, _) in last_writes.items()
+                    (event_id, key, start, *_encode(value))
+                    for key, start, value in added
                 ],
             )
-            db.cursor().executemany(
-                """
-                INSERT INTO embeddings (seq, key, valid, embedding)
-                VALUES (%s, %s, %s, %s)
-                """,
-                [
-                    (event_id, key, valid, vector)
-                    for (key, valid), (_, vector) in last_writes.items()
-                    if vector is not None
-                ],
-            )
+            if self._embed is not None:
+                held = [
+                    (key, start, _text(key, value))
+                    for key, start, value in added
+                    if value is not None
+                ]
+                vectors = self._embed([text for _, _, text in held])
+                db.cursor().executemany(
+                    """
+                    INSERT INTO embeddings (seq, key, valid, embedding)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    [
+                        (event_id, key, start, _vector(vector))
+                        for (key, start, _), vector in zip(
+                            held, vectors, strict=True
+                        )
+                    ],
+                )
         return event_id
 
 
@@ -411,16 +560,28 @@ class Snapshot:
     def valid_at(self, time: datetime) -> Snapshot:
         return replace(self, valid_through=aware(time))
 
+    def _live(self) -> Template:
+        """Whether row c of changes is a run here, as an SQL condition."""
+        return t"""
+            c.seq <= coalesce({self.event_id}::bigint, 0)
+            AND NOT EXISTS (
+                SELECT FROM removals r
+                WHERE (r.tenant, r.key, r.valid, r.seq)
+                    = (c.tenant, c.key, c.valid, c.seq)
+                  AND r.removed_seq <= coalesce({self.event_id}::bigint, 0)
+            )
+        """
+
     def _winner(self, key: Template) -> Template:
-        """The assertion deciding the key here, deletions included, as a
-        query on changes; key is an SQL expression.
+        """The run deciding the key here, ended ones included, as a query on
+        changes; key is an SQL expression.
         """
         return t"""
-            SELECT * FROM changes
-            WHERE key = {key:q}
-              AND valid <= {self.valid_through}
-              AND seq <= coalesce({self.event_id}::bigint, 0)
-            ORDER BY valid DESC, seq DESC
+            SELECT * FROM changes c
+            WHERE c.key = {key:q}
+              AND c.valid <= {self.valid_through}
+              AND {self._live():q}
+            ORDER BY c.valid DESC
             LIMIT 1
         """
 
@@ -433,20 +594,33 @@ class Snapshot:
             """).fetchone()
         return None if row is None else _decode(row)
 
-    def blame(self, key: str) -> RecordedAssertion | None:
-        """Returns the assertion deciding get(key), deletions included."""
+    def blame(self, key: str) -> Run | None:
+        """Returns the run deciding get(key), ended ones included."""
         winner = self._winner(t"{key}")
         with self.reader._transaction() as db:
             row = db.execute(t"""
-                SELECT w.key, w.valid, w.seq, e.committed_at, e.source,
+                SELECT w.valid, w.seq, e.committed_at, e.source,
                        w.kind, w.bool_value, w.int_value, w.float_value,
                        w.str_value
                 FROM ({winner:q}) AS w JOIN events e USING (tenant, seq)
             """).fetchone()
-        return None if row is None else _recorded(row)
+        return None if row is None else _run(row)
+
+    def timeline(self, key: str) -> list[Run]:
+        """Returns key's runs as of event_id, at every valid time."""
+        with self.reader._transaction() as db:
+            rows = db.execute(t"""
+                SELECT c.valid, c.seq, e.committed_at, e.source,
+                       c.kind, c.bool_value, c.int_value, c.float_value,
+                       c.str_value
+                FROM changes c JOIN events e USING (tenant, seq)
+                WHERE c.key = {key} AND {self._live():q}
+                ORDER BY c.valid
+            """).fetchall()
+        return [_run(row) for row in rows]
 
     def _winners(self) -> Template:
-        """The assertion deciding each key here, deletions included."""
+        """The run deciding each key here, ended ones included."""
         return t"""
             {_KEYS:q}
             SELECT w.*
@@ -500,9 +674,9 @@ class Snapshot:
         """Returns every valid time when some key changes, as of event_id."""
         with self.reader._transaction() as db:
             rows = db.execute(t"""
-                SELECT DISTINCT valid FROM changes
-                WHERE seq <= coalesce({self.event_id}::bigint, 0)
-                ORDER BY valid
+                SELECT DISTINCT c.valid FROM changes c
+                WHERE {self._live():q}
+                ORDER BY c.valid
             """).fetchall()
         return [valid for (valid,) in rows]
 

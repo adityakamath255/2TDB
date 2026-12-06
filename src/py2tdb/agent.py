@@ -27,10 +27,13 @@ from pydantic import BaseModel
 
 from py2tdb.model import (
     InvalidInput,
-    RecordedAssertion,
+    Move,
+    RecordedEdit,
+    Remove,
+    Run,
+    Set,
     StoreError,
     Value,
-    Write,
 )
 from py2tdb.store import Reader, Snapshot, Store
 
@@ -117,10 +120,28 @@ def _snapshot(reader: Reader, valid_at: datetime | None) -> Snapshot:
     return snapshot if valid_at is None else snapshot.valid_at(valid_at)
 
 
-def _recorded(entry: RecordedAssertion) -> dict:
+def _run(run: Run) -> dict:
     return {
-        "value": entry.assertion.value,
-        "valid_from": entry.assertion.valid_from.isoformat(),
+        "value": run.value,
+        "valid_from": run.start.isoformat(),
+        "recorded_at": run.committed_at.isoformat(),
+        "event": run.event_id,
+        "source": run.source,
+    }
+
+
+def _recorded(entry: RecordedEdit) -> dict:
+    match entry.edit:
+        case Set(_, start, value):
+            edit = {"value": value, "valid_from": start.isoformat()}
+        case Move(_, start, to):
+            edit = {
+                "moved_from": start.isoformat(),
+                "valid_from": to.isoformat(),
+            }
+        case Remove(_, start):
+            edit = {"removed": start.isoformat()}
+    return edit | {
         "recorded_at": entry.committed_at.isoformat(),
         "event": entry.event_id,
         "source": entry.source,
@@ -131,7 +152,7 @@ def _json(data: object) -> str:
     return json.dumps(data, ensure_ascii=False)
 
 
-def _write(fact: Fact) -> Write:
+def _set(fact: Fact) -> Set:
     if fact.key.startswith("note/") and len(fact.key) > len("note/"):
         kind = str
     elif fact.key in ATTRIBUTES:
@@ -147,7 +168,7 @@ def _write(fact: Fact) -> Write:
         raise InvalidInput(
             f"{fact.key} takes {kind.__name__} values, got {value!r}"
         )
-    return Write(fact.key, value, fact.valid_from)
+    return Set(fact.key, fact.valid_from, value)
 
 
 @tool
@@ -155,7 +176,7 @@ def remember(facts: list[Fact], runtime: ToolRuntime[Context]) -> str:
     """Records facts about the customer, all in one event."""
     context = runtime.context
     event = context.store.commit(
-        [_write(fact) for fact in facts], source=context.message_id
+        [_set(fact) for fact in facts], source=context.message_id
     )
     return f"recorded as event {event}"
 
@@ -182,7 +203,7 @@ def blame(
 ) -> str:
     """Returns the record deciding key's value at valid_at (default: now)."""
     entry = _snapshot(runtime.context.store, valid_at).blame(key)
-    return _json(None if entry is None else _recorded(entry))
+    return _json(None if entry is None else _run(entry))
 
 
 @tool

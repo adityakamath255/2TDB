@@ -163,11 +163,11 @@ def test_a_message_gets_a_bounded_number_of_tool_calls(store):
 
 def test_reads_take_valid_times_and_show_superseded_facts(store):
     store.commit(
-        [agent._write(agent.Fact(key="plan", value="free", valid_from=SENT))],
+        [agent._set(agent.Fact(key="plan", value="free", valid_from=SENT))],
         source="msg-0",
     )
     store.commit(
-        [agent._write(agent.Fact(key="plan", value="pro", valid_from=SENT))],
+        [agent._set(agent.Fact(key="plan", value="pro", valid_from=SENT))],
         source="msg-1",
     )
     _, model = run(

@@ -40,8 +40,40 @@ CREATE INDEX events_by_time ON events (tenant, committed_at);
 
 CREATE EXTENSION IF NOT EXISTS vector;
 
+-- a value of kind 'delete' is no value
 CREATE TYPE value_kind AS ENUM ('bool', 'int', 'float', 'str', 'delete');
 
+CREATE TYPE edit_op AS ENUM ('set', 'move', 'remove');
+
+-- the edits each event applied, as written
+CREATE TABLE edits (
+    tenant      bigint NOT NULL DEFAULT current_tenant(),
+    seq         bigint NOT NULL,
+    position    integer NOT NULL CHECK (position >= 0),
+    op          edit_op NOT NULL,
+    key         text COLLATE "C" NOT NULL CHECK (key <> ''),
+    valid       timestamptz NOT NULL CHECK (isfinite(valid)),
+    moved_to    timestamptz CHECK (isfinite(moved_to)),
+    kind        value_kind,
+    bool_value  boolean,
+    int_value   bigint,
+    float_value double precision
+        CHECK (float_value NOT IN ('NaN', 'Infinity', '-Infinity')),
+    str_value   text,
+    PRIMARY KEY (tenant, seq, position),
+    FOREIGN KEY (tenant, seq) REFERENCES events,
+    CHECK ((op = 'move') = (moved_to IS NOT NULL)),
+    CHECK ((op = 'set') = (kind IS NOT NULL)),
+    CHECK ((kind IS NOT DISTINCT FROM 'bool') = (bool_value IS NOT NULL)
+       AND (kind IS NOT DISTINCT FROM 'int') = (int_value IS NOT NULL)
+       AND (kind IS NOT DISTINCT FROM 'float') = (float_value IS NOT NULL)
+       AND (kind IS NOT DISTINCT FROM 'str') = (str_value IS NOT NULL))
+);
+
+CREATE INDEX edits_by_key ON edits (tenant, key, seq);
+
+-- a run: key's value from valid until the key's next run starts. a row
+-- counts from event seq until a removal names it.
 CREATE TABLE changes (
     tenant      bigint NOT NULL DEFAULT current_tenant(),
     -- byte order, so key order in SQL matches Python's string order
@@ -62,11 +94,23 @@ CREATE TABLE changes (
        AND (kind = 'str') = (str_value IS NOT NULL))
 );
 
-CREATE INDEX changes_by_seq ON changes (tenant, seq);
+-- a run that stopped counting at event removed_seq: replaced, moved,
+-- removed, or merged into an equal run before it
+CREATE TABLE removals (
+    tenant      bigint NOT NULL DEFAULT current_tenant(),
+    key         text COLLATE "C" NOT NULL,
+    valid       timestamptz NOT NULL,
+    seq         bigint NOT NULL,
+    removed_seq bigint NOT NULL,
+    PRIMARY KEY (tenant, key, valid, seq),
+    FOREIGN KEY (tenant, key, valid, seq) REFERENCES changes,
+    FOREIGN KEY (tenant, removed_seq) REFERENCES events,
+    CHECK (removed_seq > seq)
+);
 
--- "key: value" of an assertion other than a deletion, embedded by
--- py2tdb.embedding.MODEL. written with the assertion when the app has
--- search on, and later by `python -m py2tdb.embedding` otherwise.
+-- "key: value" of a run with a value, embedded by py2tdb.embedding.MODEL.
+-- written with the run when the app has search on, and later by
+-- `python -m py2tdb.embedding` otherwise.
 CREATE TABLE embeddings (
     tenant    bigint NOT NULL DEFAULT current_tenant(),
     key       text COLLATE "C" NOT NULL,
@@ -78,13 +122,18 @@ CREATE TABLE embeddings (
 );
 
 ALTER TABLE events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE edits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE changes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE removals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE embeddings ENABLE ROW LEVEL SECURITY;
 CREATE POLICY own_tenant ON events USING (tenant = current_tenant());
+CREATE POLICY own_tenant ON edits USING (tenant = current_tenant());
 CREATE POLICY own_tenant ON changes USING (tenant = current_tenant());
+CREATE POLICY own_tenant ON removals USING (tenant = current_tenant());
 CREATE POLICY own_tenant ON embeddings USING (tenant = current_tenant());
 
-GRANT SELECT, INSERT ON events, changes, embeddings TO pg2tdb_app;
+GRANT SELECT, INSERT ON events, edits, changes, removals, embeddings
+    TO pg2tdb_app;
 
 -- API keys are stored as SHA-256 hashes; a key is shown once, by
 -- create_api_key. the app can only resolve a key, through api_key_tenant.

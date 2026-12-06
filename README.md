@@ -1,6 +1,6 @@
 # 2TDB
 
-2TDB is a bitemporal key-value store served over HTTP. It records when each value was true (valid time) and when the store learned it (transaction time), so it can answer both "what was true on 1 March?" and "what did we believe on 5 March?". History is append-only. A correction is a new assertion, and earlier answers stay reproducible. It runs on Postgres, keeps each tenant's history apart with row-level security, and can search facts by meaning with pgvector. The repository also holds a customer-support agent on Claude Haiku 5.5 whose only memory is a 2TDB store, and an evaluation comparing it with plain retrieval-augmented generation.
+2TDB is a bitemporal key-value store served over HTTP. It records when each value was true (valid time) and when the store learned it (transaction time), so it can answer both "what was true on 1 March?" and "what did we believe on 5 March?". History is append-only. A correction is a new event that edits a key's timeline, and earlier answers stay reproducible. It runs on Postgres, keeps each tenant's history apart with row-level security, and can search facts by meaning with pgvector. The repository also holds a customer-support agent on Claude Haiku 5.5 whose only memory is a 2TDB store, and an evaluation comparing it with plain retrieval-augmented generation.
 
 The earlier Rust library, an embedded store on SQLite, is on the [`rust`](https://github.com/adityakamath255/2TDB/tree/rust) branch. Its predecessor in Python is [TTDB](https://github.com/adityakamath255/TTDB).
 
@@ -55,9 +55,19 @@ Every read of a snapshot returns its coordinates, and passing those coordinates 
 
 ## Model
 
-A store is a log of events. Each event has a number (1, 2, 3, ... per tenant, without gaps), the time it was committed, a source naming where it came from, and one or more assertions. An assertion sets a key to a value, or deletes it, from a valid time on. Values are booleans, 64-bit integers, finite floats or strings.
+A store is a log of events. Each event has a number (1, 2, 3, ... per tenant, without gaps), the time it was committed, a source naming where it came from, and one or more edits. A key's timeline is a series of runs: each gives the key a value, or no value, from its start until the key's next run starts. Values are booleans, 64-bit integers, finite floats or strings.
 
-A snapshot fixes both axes: which events count (all of them, the first N, or those committed by a wall-clock time) and the valid time to read at. Within a snapshot, a key's value comes from the assertion with the latest valid time not after the read time, and among assertions with the same valid time, the one committed last. So a change ("moved to Pune in October") adds a later valid time and leaves the past alone, while a correction ("the renewal is 1 April, not 1 March") re-asserts the same valid time and wins because it was recorded later. The superseded assertion stays in the history.
+An edit changes one key's runs and names the starts it touches:
+
+- `Set(key, start, value)` starts a run, splitting the run in force at `start` or replacing the one that starts there. A `None` value ends the key from `start`.
+- `Move(key, start, to)` moves a run's start, though not onto or past another run's start.
+- `Remove(key, start)` removes a run, so the run before it lasts until the next one starts.
+
+A commit's edits apply in order, all or nothing, as one event; then each run equal to the run before it merges into it. An edit that names a start with no run, or changes the key's value at no valid time, is refused, and so is a commit whose edits cancel out. A commit may name the event its writer read as `based_on`, and is refused if one of its keys has been edited since.
+
+So a change ("moved to Pune in October") sets a later start and leaves the past alone, a corrected value ("the plan was pro, not free") sets the same start again, and a corrected date ("we moved in September, not October") moves the start. Superseded runs stay in the history.
+
+A snapshot fixes both axes: which events count (all of them, the first N, or those committed by a wall-clock time) and the valid time to read at. A key's value at a snapshot comes from the run, as those events left the timeline, that starts latest at or before the read time.
 
 ## API
 
@@ -65,16 +75,16 @@ Reads take a snapshot as query parameters: `event` or `known_at` for the transac
 
 | Endpoint | Returns |
 |---|---|
-| `POST /events` | commits writes as one event: `{"source", "writes": [{"key", "value", "valid_from"}]}`; a `null` value deletes |
-| `GET /events/{id}` | an event with its assertions |
+| `POST /events` | commits writes as one event: `{"source", "writes": [{"key", "value", "valid_from"}]}`, each a `Set` from `valid_from`; a `null` value ends the key |
+| `GET /events/{id}` | an event with its edits |
 | `GET /value?key=` | a key's value at a snapshot |
-| `GET /blame?key=` | the assertion that decides that value, with its event and source |
-| `GET /history?key=` | every assertion ever made for a key, in commit order |
+| `GET /blame?key=` | the run that decides that value, with its event and source |
+| `GET /history?key=` | every edit of a key, in the order applied |
 | `GET /state` | every key's value at a snapshot |
 | `GET /search?q=&limit=` | the values at a snapshot closest in meaning to `q`, if search is on |
 | `GET /changepoints` | every valid time at which some key changes |
 | `GET /diff` | how two snapshots differ, given as `from_event`, `to_valid_at`, and so on |
-| `GET /keys` | every key ever asserted |
+| `GET /keys` | every key that ever had a run |
 
 A commit may carry an `Idempotency-Key` header of up to 255 characters, such as a UUID, so that a client can retry it after a timeout. Repeating the request with the same key returns the event the first attempt committed and commits nothing. Using the key for a different source or writes is rejected with 422. Valid times compare as instants, so `+05:30` and `Z` for the same moment make the same request. Keys belong to a tenant and are stored with their events, so they never expire.
 
@@ -82,9 +92,9 @@ The API calls a Python library, imported as `py2tdb` because a module name can't
 
 ## Storage
 
-Events and assertions live in two append-only tables. The service logs in as a role that may only select and insert, and only within the tenant set for the transaction, so a missing filter can't leak another tenant's rows. Commits for one tenant take turns under an advisory lock, which keeps event numbers in commit order and commit times non-decreasing. A retry that arrives while its first attempt is still committing waits for the lock and then finds that attempt's event. Values sit in typed columns with CHECK constraints, so the database can't hold a value that contradicts its type.
+Events, their edits and the runs they produce live in append-only tables. A run that is replaced, moved, removed or merged keeps its row, and a row in a removals table names the event that withdrew it; a snapshot skips the runs withdrawn by its last event. The service logs in as a role that may only select and insert, and only within the tenant set for the transaction, so a missing filter can't leak another tenant's rows. Commits for one tenant take turns under an advisory lock, which keeps event numbers in commit order and commit times non-decreasing. A retry that arrives while its first attempt is still committing waits for the lock and then finds that attempt's event. Values sit in typed columns with CHECK constraints, so the database can't hold a value that contradicts its type.
 
-With search on, the default, each assertion's text (`key: value`) is embedded with all-MiniLM-L6-v2 when it is committed, into a table beside the log. Search ranks only the assertions that decide each key at the snapshot, so it can search what was known at any point.
+With search on, the default, each run's text (`key: value`) is embedded with all-MiniLM-L6-v2 when it is committed, into a table beside the log. Search ranks only the runs that decide each key at the snapshot, so it can search what was known at any point.
 
 `PY2TDB_SEARCH=off` in `.env` builds the image without the model, and `/search` then answers 503. The image is 350 MB instead of 834 MB, and the running app uses about 50 MB of memory instead of 200 MB. Commits through the API then store no embeddings. To turn search on later, remove the setting, run `docker compose up -d --build`, and embed the facts committed in the meantime. The command logs in as the database owner, whose password is `POSTGRES_PASSWORD`:
 
@@ -150,6 +160,7 @@ CI runs the same tests on pushes to `main` and on pull requests, after `uv run r
 ## Limitations
 
 - Search ranks every key's current fact without an index, so its cost grows with the number of keys in a tenant, like `state` (about 20 ms at 1,000 keys).
+- A read walks past every withdrawn run that starts between the run it wants and the read time. At 1,000 keys of 200 runs, `state` took 18 ms with none withdrawn, 46 ms with every other run withdrawn, and 219 ms with each key's latest 100 withdrawn. Replacing a run's value doesn't add to this, only removing, moving or merging runs.
 - One tenant's commits run one at a time, so a stuck writer holds up that tenant until it times out.
 - The evaluation is one scripted customer and 24 questions. Its baseline retrieves five messages; with this few messages, putting all of them in the prompt would be a stronger baseline.
 - The evaluation asks about the transaction axis only relative to a correction ("before the customer corrected it"), never as of a date. The agent's tools see each fact's source message but not when it arrived, and commit times are when the evaluation ran.

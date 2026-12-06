@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 
 from py2tdb.api import create_app
 
+JAN = "2026-01-01T00:00:00Z"
+
 
 def auth(key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {key}"}
@@ -12,7 +14,10 @@ def auth(key: str) -> dict[str, str]:
 def commit(app, key: str, *writes: dict, source: str = "test") -> int:
     response = app.post(
         "/events",
-        json={"source": source, "writes": list(writes)},
+        json={
+            "source": source,
+            "writes": [{"valid_from": JAN, **write} for write in writes],
+        },
         headers=auth(key),
     )
     assert response.status_code == 201, response.text
@@ -76,7 +81,7 @@ def test_deletes_are_explicit_nulls(app, new_key):
     )
     missing = app.post(
         "/events",
-        json={"source": "t", "writes": [{"key": "x"}]},
+        json={"source": "t", "writes": [{"key": "x", "valid_from": JAN}]},
         headers=auth(key),
     )
     assert missing.status_code == 422
@@ -100,7 +105,12 @@ def test_keys_identify_the_tenant_and_its_rights(app, new_key, new_tenant):
     assert (
         app.post(
             "/events",
-            json={"source": "t", "writes": [{"key": "plan", "value": "free"}]},
+            json={
+                "source": "t",
+                "writes": [
+                    {"key": "plan", "value": "free", "valid_from": JAN}
+                ],
+            },
             headers=auth(reader),
         ).status_code
         == 403
@@ -124,8 +134,14 @@ def test_reads_reject_ambiguous_coordinates(app, new_key, params):
     "body",
     [
         {"source": "t", "writes": []},
-        {"source": "", "writes": [{"key": "x", "value": 1}]},
-        {"source": "t", "writes": [{"key": "x", "value": 2**63}]},
+        {
+            "source": "",
+            "writes": [{"key": "x", "value": 1, "valid_from": JAN}],
+        },
+        {
+            "source": "t",
+            "writes": [{"key": "x", "value": 2**63, "valid_from": JAN}],
+        },
         {
             "source": "t",
             "writes": [
@@ -138,7 +154,10 @@ def test_reads_reject_ambiguous_coordinates(app, new_key, params):
                 {"key": "x", "value": 1, "valid_from": "2026-01-01T00:00:00"}
             ],
         },
-        {"source": "t", "writes": [{"key": "x", "value": [1]}]},
+        {
+            "source": "t",
+            "writes": [{"key": "x", "value": [1], "valid_from": JAN}],
+        },
     ],
 )
 def test_commits_reject_what_the_store_cannot_hold(app, new_key, body):
@@ -152,7 +171,10 @@ def test_a_retried_commit_gets_the_first_response(app, new_key):
         **auth(new_key()),
         "Idempotency-Key": "8e03978e-40d5-43e8-bc93-6894a57f9324",
     }
-    body = {"source": "msg-1", "writes": [{"key": "city", "value": "Pune"}]}
+    body = {
+        "source": "msg-1",
+        "writes": [{"key": "city", "value": "Pune", "valid_from": JAN}],
+    }
     first = app.post("/events", json=body, headers=headers)
     retry = app.post("/events", json=body, headers=headers)
 
@@ -181,16 +203,16 @@ def test_history_blame_and_diff_explain_a_change(app, new_key):
 
     blame = app.get(
         "/blame", params={"key": "plan"}, headers=auth(key)
-    ).json()["assertion"]
-    assert (
-        blame["event_id"],
-        blame["source"],
-        blame["assertion"]["value"],
-    ) == (2, "msg-7", "pro")
+    ).json()["run"]
+    assert (blame["event_id"], blame["source"], blame["value"]) == (
+        2,
+        "msg-7",
+        "pro",
+    )
     history = app.get(
         "/history", params={"key": "plan"}, headers=auth(key)
     ).json()
-    assert [entry["assertion"]["value"] for entry in history] == [
+    assert [entry["edit"]["value"] for entry in history] == [
         "free",
         "pro",
     ]

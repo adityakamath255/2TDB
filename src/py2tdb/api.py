@@ -21,11 +21,13 @@ from py2tdb.model import (
     IdempotencyKeyReused,
     InvalidInput,
     OutOfRange,
-    RecordedAssertion,
+    RecordedEdit,
+    Refused,
     Removed,
+    Run,
     SearchUnavailable,
+    Set,
     Value,
-    Write,
 )
 from py2tdb.store import Embed, Reader, Snapshot, Store
 
@@ -103,8 +105,8 @@ class DiffQuery(BaseModel, extra="forbid"):
 
 class WriteIn(BaseModel, extra="forbid"):
     key: str
-    value: Value | None  # null deletes the key
-    valid_from: AwareDatetime | None = None
+    value: Value | None  # null ends the key
+    valid_from: AwareDatetime
 
 
 class CommitIn(BaseModel, extra="forbid"):
@@ -133,7 +135,7 @@ class ValueOut:
 class BlameOut:
     snapshot: SnapshotOut
     key: str
-    assertion: RecordedAssertion | None
+    run: Run | None
 
 
 @dataclass(frozen=True)
@@ -254,6 +256,7 @@ def create_app(
     @app.exception_handler(InvalidInput)
     @app.exception_handler(EmptyCommit)
     @app.exception_handler(IdempotencyKeyReused)
+    @app.exception_handler(Refused)
     def _unprocessable(request: Request, error: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=422)
 
@@ -292,13 +295,13 @@ def create_app(
         earlier response and commits nothing; reusing the key for a
         different source or writes gets 422.
         """
-        writes = [
-            Write(write.key, write.value, write.valid_from)
+        edits = [
+            Set(write.key, write.valid_from, write.value)
             for write in body.writes
         ]
         return Committed(
             store.commit(
-                writes, source=body.source, idempotency_key=idempotency_key
+                edits, source=body.source, idempotency_key=idempotency_key
             )
         )
 
@@ -315,7 +318,7 @@ def create_app(
 
     @app.get("/blame")
     def blame(query: Annotated[KeyAt, Query()], reader: ReaderDep) -> BlameOut:
-        """Returns the assertion deciding key's value, deletions included."""
+        """Returns the run deciding key's value, ended ones included."""
         snapshot = query.snapshot(reader)
         return BlameOut(
             SnapshotOut.of(snapshot), query.key, snapshot.blame(query.key)
@@ -363,12 +366,12 @@ def create_app(
     @app.get("/history")
     def history(
         query: Annotated[KeyQuery, Query()], reader: ReaderDep
-    ) -> list[RecordedAssertion]:
+    ) -> list[RecordedEdit]:
         return reader.history(query.key)
 
     @app.get("/keys")
     def keys(reader: ReaderDep) -> list[str]:
-        """Returns every key ever asserted, including deleted ones."""
+        """Returns every key that ever had a run, ended ones included."""
         return reader.keys()
 
     return app
