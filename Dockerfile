@@ -11,7 +11,8 @@ COPY README.md ./
 COPY src ./src
 RUN uv sync --locked --no-dev $(test "$SEARCH" = on && echo --extra search)
 RUN test "$SEARCH" = off \
-    || /app/.venv/bin/python -c 'from py2tdb.embedding import Embedder; Embedder()'
+    || (/app/.venv/bin/python -c 'from py2tdb.embedding import Embedder; Embedder()' \
+        && chown -R 1000 /app/models)
 USER 1000
 EXPOSE 8000
 CMD ["/app/.venv/bin/uvicorn", "--factory", "py2tdb.api:from_environment", "--host", "0.0.0.0", "--port", "8000"]
