@@ -39,7 +39,7 @@ from py2tdb.store import Embed, Reader, Snapshot, Store
 class At(BaseModel, extra="forbid"):
     """A snapshot: the latest event, or the one named by event or known_at,
     read at valid_at (default: that event's commit time, known_at, or now
-    for the latest event).
+    for the latest event and event 0, the empty store).
     """
 
     event: int | None = None
@@ -231,7 +231,7 @@ class HistoryEntry:
 
 @dataclass(frozen=True)
 class SnapshotOut:
-    event: int | None
+    event: int
     valid_at: datetime
 
     @classmethod

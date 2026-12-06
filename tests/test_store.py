@@ -52,6 +52,7 @@ def test_transaction_time_travel_reflects_each_commit(store):
     commit(store, Set("x", JAN, 2), Set("y", JAN, 9))
     commit(store, Set("x", MAR, None))
 
+    assert store.at(0).state() == {}
     assert store.at(1).get("x") == 1
     assert store.at(2).get("x") == 2
     assert store.latest().get("x") is None
@@ -263,7 +264,7 @@ def test_known_at_walks_the_log_by_wall_clock(store):
 
     before = stamp(1) - timedelta(seconds=1)
     assert store.known_at(before).get("x") is None
-    assert store.known_at(before).event_id is None
+    assert store.known_at(before).event_id == 0
     assert store.known_at(before).state() == {}
     assert store.known_at(stamp(2)).event_id == 2
     assert store.known_at(stamp(1)).get("x") == 1

@@ -45,14 +45,18 @@ def at(text: str) -> datetime:
 
 def test_reads_travel_on_both_time_axes(app, new_key):
     key = new_key()
-    commit(app, key, set_("city", "Mumbai"))
-    commit(app, key, set_("city", "Pune", "2026-10-01T00:00:00+05:30"))
 
     def city(**params) -> dict:
         return app.get(
             "/value", params={"key": "city", **params}, headers=auth(key)
         ).json()
 
+    empty = city()
+    commit(app, key, set_("city", "Mumbai"))
+    commit(app, key, set_("city", "Pune", "2026-10-01T00:00:00+05:30"))
+
+    assert city(**empty["snapshot"]) == empty
+    assert empty["snapshot"]["event"] == 0
     latest = city()
     assert latest["value"] == "Pune"
     assert latest["snapshot"]["event"] == 2

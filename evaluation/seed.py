@@ -30,12 +30,12 @@ def main() -> None:
         base_url=args.url, headers={"Authorization": f"Bearer {key}"}
     ) as client:
 
-        def latest_event() -> int | None:
+        def latest_event() -> int:
             response = client.get("/state")
             response.raise_for_status()
             return response.json()["snapshot"]["event"]
 
-        if latest_event() is not None:
+        if latest_event() != 0:
             raise SystemExit("the key's tenant already has events")
         graph = agent.build(agent.chat_model())
         for message in MESSAGES:

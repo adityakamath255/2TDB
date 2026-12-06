@@ -304,10 +304,14 @@ class Reader:
         return self.length() == 0
 
     def at(self, event_id: int) -> Snapshot:
-        """Returns the store as it stood right after event_id was committed.
+        """Returns the store as it stood right after event_id was committed,
+        valid up to its commit time; event 0 is the empty store, valid up to
+        now.
 
         Raises OutOfRange if there is no such event.
         """
+        if event_id == 0:
+            return Snapshot(self, 0, datetime.now(UTC))
         with self._transaction() as db:
             row = db.execute(
                 t"SELECT committed_at FROM events WHERE seq = {event_id}"
@@ -320,16 +324,17 @@ class Reader:
         """Returns what the store held at wall-clock time, valid up to then."""
         aware(time)
         with self._transaction() as db:
-            [(event_id,)] = db.execute(
-                t"SELECT max(seq) FROM events WHERE committed_at <= {time}"
-            ).fetchall()
+            [(event_id,)] = db.execute(t"""
+                SELECT coalesce(max(seq), 0) FROM events
+                WHERE committed_at <= {time}
+            """).fetchall()
         return Snapshot(self, event_id, time)
 
     def latest(self) -> Snapshot:
         """Returns the store after its last event, valid up to now."""
         with self._transaction() as db:
             [(event_id, now)] = db.execute("""
-                SELECT max(seq),
+                SELECT coalesce(max(seq), 0),
                        greatest(clock_timestamp(), max(committed_at))
                 FROM events
             """).fetchall()
@@ -549,12 +554,12 @@ class Store(Reader):
 class Snapshot:
     """The store at one point on each time axis.
 
-    event_id is the last event included (None: before the first event).
+    event_id is the last event included (0: before the first event).
     valid_through is the valid time read at.
     """
 
     reader: Reader
-    event_id: int | None
+    event_id: int
     valid_through: datetime
 
     def valid_at(self, time: datetime) -> Snapshot:
@@ -563,12 +568,12 @@ class Snapshot:
     def _live(self) -> Template:
         """Whether row c of changes is a run here, as an SQL condition."""
         return t"""
-            c.seq <= coalesce({self.event_id}::bigint, 0)
+            c.seq <= {self.event_id}
             AND NOT EXISTS (
                 SELECT FROM removals r
                 WHERE (r.tenant, r.key, r.valid, r.seq)
                     = (c.tenant, c.key, c.valid, c.seq)
-                  AND r.removed_seq <= coalesce({self.event_id}::bigint, 0)
+                  AND r.removed_seq <= {self.event_id}
             )
         """
 
