@@ -13,11 +13,12 @@ from py2tdb import (
     ChangedSince,
     Edit,
     EmptyCommit,
+    Event,
     IdempotencyKeyReused,
     InvalidInput,
     Move,
     OutOfRange,
-    RecordedEdit,
+    RecordedRun,
     Refused,
     Remove,
     Removed,
@@ -200,11 +201,12 @@ def _typed(pairs) -> list:
     return [(start, type(value), value) for start, value in pairs]
 
 
-def test_reads_agree_with_a_replay_of_the_recorded_edits(store):
+def test_reads_agree_with_a_replay_of_the_committed_edits(store):
     random_ = random.Random(2026)
     keys = ["p", "q"]
     starts = [day(f"2026-{month:02}-01") for month in range(1, 7)]
     values = [1, 1.0, True, "a", "b", None]
+    committed: list[list[Edit]] = []
     for _ in range(80):
         edits: list[Edit] = []
         for _ in range(random_.randint(1, 3)):
@@ -225,12 +227,14 @@ def test_reads_agree_with_a_replay_of_the_recorded_edits(store):
         try:
             commit(store, *edits)
         except Refused:
-            pass
+            continue
+        committed.append(edits)
 
     replayed: dict[str, dict] = {key: {} for key in keys}
     applied = set()
-    for event_id in range(1, store.length() + 1):
-        for edit in store.event(event_id).edits:
+    assert len(committed) == store.length()
+    for event_id, edits in enumerate(committed, 1):
+        for edit in edits:
             applied.add(type(edit))
             timeline = replayed[edit.key]
             match edit:
@@ -374,7 +378,9 @@ def test_keys_list_every_key_that_had_a_run_in_python_order(store):
     assert list(store.latest().state()) == sorted(set(keys) - {"ab"})
 
 
-def test_history_lists_a_keys_edits_as_written(store):
+def test_history_lists_every_run_with_the_events_that_added_and_withdrew_it(
+    store,
+):
     store.commit([Set("x", JAN, 1), Set("y", JAN, 9)], source="msg-1")
     store.commit([Move("x", JAN, MAR), Set("x", MAY, None)], source="msg-2")
     store.commit([Remove("x", MAY)], source="msg-3")
@@ -383,12 +389,11 @@ def test_history_lists_a_keys_edits_as_written(store):
         return store.event(event_id).committed_at
 
     assert store.history("x") == [
-        RecordedEdit(1, at(1), "msg-1", Set("x", JAN, 1)),
-        RecordedEdit(2, at(2), "msg-2", Move("x", JAN, MAR)),
-        RecordedEdit(2, at(2), "msg-2", Set("x", MAY, None)),
-        RecordedEdit(3, at(3), "msg-3", Remove("x", MAY)),
+        RecordedRun(Run(JAN, 1, 1, at(1), "msg-1"), 2),
+        RecordedRun(Run(MAR, 1, 2, at(2), "msg-2"), None),
+        RecordedRun(Run(MAY, None, 2, at(2), "msg-2"), 3),
     ]
-    assert store.event(1).edits == (Set("x", JAN, 1), Set("y", JAN, 9))
+    assert store.event(3) == Event(3, at(3), "msg-3")
 
 
 def test_commit_takes_any_iterable_and_rejects_empty_input(store):
@@ -566,8 +571,7 @@ def test_tenants_cannot_see_each_others_history(new_store, connect_app):
 
     app = connect_app()
     assert app.execute(
-        "SELECT (SELECT count(*) FROM changes) + (SELECT count(*) FROM edits)"
-        " + (SELECT count(*) FROM removals)"
+        "SELECT (SELECT count(*) FROM events) + (SELECT count(*) FROM runs)"
     ).fetchall() == [(0,)]
 
 
@@ -588,15 +592,27 @@ def test_a_tenant_cannot_write_into_another(new_store, connect_app):
         )
 
 
-def test_the_app_cannot_rewrite_or_erase_history(store, connect_app):
+def test_the_app_cannot_change_what_a_committed_event_reads(
+    store, connect_app
+):
     commit(store, Set("x", JAN, 1))
     commit(store, Set("x", JAN, 2))
     app = connect_app()
     for statement in (
-        "UPDATE changes SET int_value = 3",
-        "DELETE FROM changes",
-        "DELETE FROM removals",
-        "DELETE FROM edits",
+        # rows for events committed earlier, including the newest
+        (
+            "INSERT INTO runs (key, valid, added, kind, int_value)"
+            " VALUES ('x', now(), 2, 'int', 3)"
+        ),
+        "UPDATE runs SET removed = 2 WHERE removed IS NULL",
+        # a new event with another transaction's rows
+        (
+            "INSERT INTO events (seq, committed_at, source, xact)"
+            " VALUES (3, now(), 'x', '1')"
+        ),
+        "UPDATE runs SET removed = NULL",
+        "UPDATE runs SET int_value = 3",
+        "DELETE FROM runs",
         "DELETE FROM events",
         f"SELECT erase_key({store.tenant}, 'x')",
         f"SELECT erase_tenant({store.tenant})",
@@ -610,27 +626,21 @@ def test_the_app_cannot_rewrite_or_erase_history(store, connect_app):
                 [str(store.tenant)],
             )
             app.execute(statement)  # pyright: ignore[reportArgumentType]
-    assert store.latest().get("x") == 2
+    assert [
+        (entry.run.value, entry.withdrawn_by) for entry in store.history("x")
+    ] == [(1, 2), (2, None)]
 
 
 @pytest.mark.parametrize(
     "insert",
     [
         (
-            "INSERT INTO changes (tenant, key, valid, seq, kind, str_value)"
+            "INSERT INTO runs (tenant, key, valid, added, kind, str_value)"
             " VALUES (%s, 'y', now(), 1, 'int', 'not an int')"
         ),
         (
-            "INSERT INTO edits (tenant, seq, position, op, key, valid, kind,"
-            " str_value) VALUES (%s, 1, 9, 'set', 'y', now(), 'int', 'x')"
-        ),
-        (
-            "INSERT INTO edits (tenant, seq, position, op, key, valid,"
-            " int_value) VALUES (%s, 1, 9, 'remove', 'y', now(), 1)"
-        ),
-        (
-            "INSERT INTO edits (tenant, seq, position, op, key, valid)"
-            " VALUES (%s, 1, 9, 'move', 'y', now())"
+            "INSERT INTO runs (tenant, key, valid, added, removed, kind,"
+            " int_value) VALUES (%s, 'y', now(), 1, 1, 'int', 1)"
         ),
     ],
 )
@@ -640,6 +650,19 @@ def test_the_database_rejects_rows_that_contradict_themselves(
     commit(store, Set("x", JAN, 1))
     with pytest.raises(psycopg.errors.CheckViolation):
         owner.execute(insert, [store.tenant])
+
+
+def test_the_database_holds_one_run_per_key_and_start_at_each_event(
+    store, owner
+):
+    commit(store, Set("x", JAN, 1))
+    commit(store, Set("y", JAN, 1))
+    with pytest.raises(psycopg.errors.ExclusionViolation):
+        owner.execute(
+            "INSERT INTO runs (tenant, key, valid, added, kind, int_value)"
+            " VALUES (%s, 'x', %s, 2, 'int', 2)",
+            [store.tenant, JAN],
+        )
 
 
 def test_concurrent_commits_number_events_in_commit_order(store, open_store):

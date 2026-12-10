@@ -173,20 +173,17 @@ class Run:
 
 @dataclass(frozen=True)
 class Event:
-    """An event and the edits it applied, in order."""
-
     id: int
     committed_at: datetime
     source: str
-    edits: tuple[Edit, ...]
 
 
 @dataclass(frozen=True)
-class RecordedEdit:
-    event_id: int
-    committed_at: datetime
-    source: str
-    edit: Edit
+class RecordedRun:
+    """A run as recorded, and the event that withdrew it, if one has."""
+
+    run: Run
+    withdrawn_by: int | None
 
 
 @dataclass(frozen=True)

@@ -24,7 +24,7 @@ from py2tdb.model import (
     InvalidInput,
     Move,
     OutOfRange,
-    RecordedEdit,
+    RecordedRun,
     Refused,
     Remove,
     Removed,
@@ -149,22 +149,6 @@ EditJson = Annotated[
 ]
 
 
-def _edit_json(edit: Edit) -> SetEdit | MoveEdit | RemoveEdit:
-    match edit:
-        case Set(key, start, value):
-            return SetEdit.model_validate(
-                {"op": "set", "key": key, "from": start, "value": value}
-            )
-        case Move(key, start, to):
-            return MoveEdit.model_validate(
-                {"op": "move", "key": key, "from": start, "to": to}
-            )
-        case Remove(key, start):
-            return RemoveEdit.model_validate(
-                {"op": "remove", "key": key, "from": start}
-            )
-
-
 class CommitIn(BaseModel, extra="forbid"):
     source: str
     based_on: Annotated[int, Field(ge=0)] | None = None
@@ -195,38 +179,15 @@ class RunOut(BaseModel):
         )
 
 
-@dataclass(frozen=True)
-class EventOut:
-    id: int
-    committed_at: datetime
-    source: str
-    edits: list[EditJson]
+class HistoryEntry(BaseModel):
+    """A run as recorded, and the event that withdrew it, if one has."""
+
+    run: RunOut
+    withdrawn_by: int | None
 
     @classmethod
-    def of(cls, event: Event) -> EventOut:
-        return cls(
-            event.id,
-            event.committed_at,
-            event.source,
-            [_edit_json(edit) for edit in event.edits],
-        )
-
-
-@dataclass(frozen=True)
-class HistoryEntry:
-    event: int
-    committed_at: datetime
-    source: str
-    edit: EditJson
-
-    @classmethod
-    def of(cls, entry: RecordedEdit) -> HistoryEntry:
-        return cls(
-            entry.event_id,
-            entry.committed_at,
-            entry.source,
-            _edit_json(entry.edit),
-        )
+    def of(cls, entry: RecordedRun) -> HistoryEntry:
+        return cls(run=RunOut.of(entry.run), withdrawn_by=entry.withdrawn_by)
 
 
 @dataclass(frozen=True)
@@ -444,8 +405,8 @@ def create_app(
         )
 
     @app.get("/events/{event_id}")
-    def event(event_id: int, reader: ReaderDep) -> EventOut:
-        return EventOut.of(reader.event(event_id))
+    def event(event_id: int, reader: ReaderDep) -> Event:
+        return reader.event(event_id)
 
     @app.get("/value")
     def value(query: Annotated[KeyAt, Query()], reader: ReaderDep) -> ValueOut:
@@ -519,7 +480,9 @@ def create_app(
     def history(
         query: Annotated[KeyQuery, Query()], reader: ReaderDep
     ) -> list[HistoryEntry]:
-        """Returns every edit of key, in the order applied."""
+        """Returns every run of key ever recorded, by the event that added
+        it, then by start.
+        """
         return [HistoryEntry.of(entry) for entry in reader.history(query.key)]
 
     @app.get("/keys")

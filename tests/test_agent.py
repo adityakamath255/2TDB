@@ -217,8 +217,8 @@ def test_reads_default_to_the_sent_date_and_show_corrected_values(
         'plan: "pro"',
         'plan:\n"free" from 2026-01-01 (msg-0)\n"pro" from 2026-05-01 (msg-2)',
         (
-            'msg-0: set "free" from 2026-01-01\n'
-            'msg-1: set "pro" from 2026-06-01\n'
-            "msg-2: move 2026-06-01 to 2026-05-01"
+            'event 1 (msg-0): "free" from 2026-01-01\n'
+            'event 2 (msg-1): "pro" from 2026-06-01, withdrawn by event 3\n'
+            'event 3 (msg-2): "pro" from 2026-05-01'
         ),
     ]

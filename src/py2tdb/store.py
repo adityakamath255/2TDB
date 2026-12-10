@@ -22,7 +22,7 @@ from py2tdb.model import (
     InvalidInput,
     Move,
     OutOfRange,
-    RecordedEdit,
+    RecordedRun,
     Refused,
     Remove,
     Removed,
@@ -48,11 +48,11 @@ type Timeline = dict[datetime, Value | None]
 # reads every row and measured 4.5x slower at 1,000 keys of 200 rows each
 _KEYS = t"""
     WITH RECURSIVE keys (key) AS (
-        (SELECT key FROM changes ORDER BY key LIMIT 1)
+        (SELECT key FROM runs ORDER BY key LIMIT 1)
         UNION ALL
         SELECT (
-            SELECT c.key FROM changes c
-            WHERE c.key > keys.key ORDER BY c.key LIMIT 1
+            SELECT r.key FROM runs r
+            WHERE r.key > keys.key ORDER BY r.key LIMIT 1
         )
         FROM keys WHERE keys.key IS NOT NULL
     )
@@ -78,14 +78,14 @@ def embed_missing(connection: psycopg.Connection, embed: Embed) -> int:
     while True:
         with connection.transaction():
             rows = connection.execute(t"""
-                SELECT c.tenant, c.key, c.valid, c.seq,
-                       c.kind, c.bool_value, c.int_value, c.float_value,
-                       c.str_value
-                FROM changes c
-                WHERE c.kind <> 'delete' AND NOT EXISTS (
+                SELECT r.tenant, r.key, r.valid, r.added,
+                       r.kind, r.bool_value, r.int_value, r.float_value,
+                       r.str_value
+                FROM runs r
+                WHERE r.kind <> 'delete' AND NOT EXISTS (
                     SELECT FROM embeddings e
-                    WHERE (e.tenant, e.key, e.valid, e.seq)
-                        = (c.tenant, c.key, c.valid, c.seq)
+                    WHERE (e.tenant, e.key, e.valid, e.added)
+                        = (r.tenant, r.key, r.valid, r.added)
                 )
                 LIMIT {_EMBEDDING_BATCH}
             """).fetchall()
@@ -94,7 +94,7 @@ def embed_missing(connection: psycopg.Connection, embed: Embed) -> int:
             vectors = embed([_text(row[1], _value(row[4:])) for row in rows])
             connection.cursor().executemany(
                 """
-                INSERT INTO embeddings (tenant, key, valid, seq, embedding)
+                INSERT INTO embeddings (tenant, key, valid, added, embedding)
                 VALUES (%s, %s, %s, %s, %s)
                 ON CONFLICT DO NOTHING
                 """,
@@ -122,29 +122,6 @@ def _encode(
             return ("str", None, None, None, value)
 
 
-# the columns of edits from op on
-def _edit_columns(edit: Edit) -> tuple:
-    match edit:
-        case Set(key, start, value):
-            return ("set", key, start, None, *_encode(value))
-        case Move(key, start, to):
-            return ("move", key, start, to, *[None] * 5)
-        case Remove(key, start):
-            return ("remove", key, start, None, *[None] * 5)
-
-
-# expects columns: op, key, valid, moved_to, then _decode's
-def _edit(columns: Sequence) -> Edit:
-    op, key, valid, moved_to, *value = columns
-    match op:
-        case "set":
-            return Set(key, valid, _decode(value))
-        case "move":
-            return Move(key, valid, moved_to)
-        case _:
-            return Remove(key, valid)
-
-
 def _text(key: str, value: Value) -> str:
     return f"{key}: {value}"
 
@@ -160,11 +137,21 @@ def _vector(vector: Sequence[float]) -> str:
 def _request_hash(
     source: str, edits: Sequence[Edit], based_on: int | None
 ) -> bytes:
-    request = [source, based_on, [_edit_columns(edit) for edit in edits]]
+    request = [source, based_on, [_encoded(edit) for edit in edits]]
     encoded = json.dumps(
         request, default=lambda time: time.astimezone(UTC).isoformat()
     )
     return hashlib.sha256(encoded.encode()).digest()
+
+
+def _encoded(edit: Edit) -> tuple:
+    match edit:
+        case Set(key, start, value):
+            return ("set", key, start, None, *_encode(value))
+        case Move(key, start, to):
+            return ("move", key, start, to, *[None] * 5)
+        case Remove(key, start):
+            return ("remove", key, start, None, *[None] * 5)
 
 
 # expects columns: kind, bool_value, int_value, float_value, str_value
@@ -178,10 +165,10 @@ def _value(columns: Sequence) -> Value:
     return values[_KINDS.index(kind)]
 
 
-# expects columns: valid, seq, committed_at, source, then _decode's
-def _run(row: tuple) -> Run:
-    valid, seq, committed_at, source, *value = row
-    return Run(valid, _decode(value), seq, committed_at, source)
+# expects columns: valid, added, committed_at, source, then _decode's
+def _run(row: Sequence) -> Run:
+    valid, added, committed_at, source, *value = row
+    return Run(valid, _decode(value), added, committed_at, source)
 
 
 def _same(a: Value | None, b: Value | None) -> bool:
@@ -341,23 +328,14 @@ class Reader:
         return Snapshot(self, event_id, now)
 
     def event(self, event_id: int) -> Event:
-        """Returns an event and its edits; raises OutOfRange if there is no
-        such event.
-        """
+        """Raises OutOfRange if there is no such event."""
         with self._transaction() as db:
             row = db.execute(t"""
                 SELECT committed_at, source FROM events WHERE seq = {event_id}
             """).fetchone()
             if row is None:
                 raise OutOfRange(event_id, self._length(db))
-            edits = db.execute(t"""
-                SELECT op, key, valid, moved_to,
-                       kind, bool_value, int_value, float_value, str_value
-                FROM edits WHERE seq = {event_id}
-                ORDER BY position
-            """).fetchall()
-        committed_at, source = row
-        return Event(event_id, committed_at, source, tuple(map(_edit, edits)))
+        return Event(event_id, *row)
 
     def keys(self) -> list[str]:
         """Returns the sorted keys that ever had a run, ended ones included."""
@@ -367,22 +345,21 @@ class Reader:
             ).fetchall()
         return [key for (key,) in rows]
 
-    def history(self, key: str) -> list[RecordedEdit]:
-        """Returns every edit of key, in the order applied."""
+    def history(self, key: str) -> list[RecordedRun]:
+        """Returns every run of key ever recorded, by the event that added
+        it, then by start.
+        """
         with self._transaction() as db:
             rows = db.execute(t"""
-                SELECT e.seq, ev.committed_at, ev.source,
-                       e.op, e.key, e.valid, e.moved_to,
-                       e.kind, e.bool_value, e.int_value, e.float_value,
-                       e.str_value
-                FROM edits e JOIN events ev USING (tenant, seq)
-                WHERE e.key = {key}
-                ORDER BY e.seq, e.position
+                SELECT r.removed, r.valid, r.added, e.committed_at, e.source,
+                       r.kind, r.bool_value, r.int_value, r.float_value,
+                       r.str_value
+                FROM runs r
+                    JOIN events e ON (e.tenant, e.seq) = (r.tenant, r.added)
+                WHERE r.key = {key}
+                ORDER BY r.added, r.valid
             """).fetchall()
-        return [
-            RecordedEdit(seq, committed_at, source, _edit(columns))
-            for seq, committed_at, source, *columns in rows
-        ]
+        return [RecordedRun(_run(row), removed) for removed, *row in rows]
 
 
 class Store(Reader):
@@ -440,8 +417,9 @@ class Store(Reader):
                 if not 0 <= based_on <= length:
                     raise OutOfRange(based_on, length)
                 changed = db.execute(t"""
-                    SELECT DISTINCT key FROM edits
-                    WHERE key = ANY({keys}) AND seq > {based_on}
+                    SELECT DISTINCT key FROM runs
+                    WHERE key = ANY({keys})
+                      AND (added > {based_on} OR removed > {based_on})
                     ORDER BY key
                 """).fetchall()
                 if changed:
@@ -455,72 +433,52 @@ class Store(Reader):
                 FROM events
                 RETURNING seq
             """).fetchall()
-            live: dict[str, dict[datetime, tuple[Value | None, int]]] = {
-                key: {} for key in keys
-            }
-            for key, valid, seq, *value in db.execute(t"""
-                SELECT c.key, c.valid, c.seq,
-                       c.kind, c.bool_value, c.int_value, c.float_value,
-                       c.str_value
-                FROM changes c
-                WHERE c.key = ANY({keys}) AND NOT EXISTS (
-                    SELECT FROM removals r
-                    WHERE (r.tenant, r.key, r.valid, r.seq)
-                        = (c.tenant, c.key, c.valid, c.seq)
-                )
+            live: dict[str, Timeline] = {key: {} for key in keys}
+            for key, valid, *value in db.execute(t"""
+                SELECT key, valid,
+                       kind, bool_value, int_value, float_value, str_value
+                FROM runs
+                WHERE key = ANY({keys}) AND removed IS NULL
             """):
-                live[key][valid] = (_decode(value), seq)
-            timelines = {
-                key: {start: value for start, (value, _) in runs.items()}
-                for key, runs in live.items()
-            }
+                live[key][valid] = _decode(value)
+            timelines = dict(live)
             for position, edit in enumerate(edits, 1):
                 try:
                     timelines[edit.key] = _apply(timelines[edit.key], edit)
                 except Refused as error:
                     raise Refused(f"edit {position}: {error}") from None
-            removed: list[tuple[str, datetime, int]] = []
+            withdrawn: list[tuple[str, datetime]] = []
             added: list[tuple[str, datetime, Value | None]] = []
             for key in keys:
                 runs, merged = live[key], _merged(timelines[key])
-                removed += [
-                    (key, start, seq)
-                    for start, (value, seq) in runs.items()
+                withdrawn += [
+                    (key, start)
+                    for start, value in runs.items()
                     if start not in merged or not _same(merged[start], value)
                 ]
                 added += [
                     (key, start, value)
                     for start, value in merged.items()
-                    if start not in runs or not _same(runs[start][0], value)
+                    if start not in runs or not _same(runs[start], value)
                 ]
-            if not removed and not added:
+            if not withdrawn and not added:
                 raise Refused(
                     "the edits cancel out; this write changes nothing"
                 )
+            # before the inserts, which may start a run where one is
+            # withdrawn
             db.cursor().executemany(
                 """
-                INSERT INTO edits
-                    (seq, position, op, key, valid, moved_to, kind,
-                     bool_value, int_value, float_value, str_value)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                UPDATE runs SET removed = %s
+                WHERE key = %s AND valid = %s AND removed IS NULL
                 """,
-                [
-                    (event_id, position, *_edit_columns(edit))
-                    for position, edit in enumerate(edits)
-                ],
+                [(event_id, *run) for run in withdrawn],
             )
             db.cursor().executemany(
                 """
-                INSERT INTO removals (key, valid, seq, removed_seq)
-                VALUES (%s, %s, %s, %s)
-                """,
-                [(*run, event_id) for run in removed],
-            )
-            db.cursor().executemany(
-                """
-                INSERT INTO changes
-                    (seq, key, valid, kind, bool_value, int_value, float_value,
-                     str_value)
+                INSERT INTO runs
+                    (added, key, valid, kind, bool_value, int_value,
+                     float_value, str_value)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 [
@@ -537,7 +495,7 @@ class Store(Reader):
                 vectors = self._embed([text for _, _, text in held])
                 db.cursor().executemany(
                     """
-                    INSERT INTO embeddings (seq, key, valid, embedding)
+                    INSERT INTO embeddings (added, key, valid, embedding)
                     VALUES (%s, %s, %s, %s)
                     """,
                     [
@@ -566,27 +524,22 @@ class Snapshot:
         return replace(self, valid_through=aware(time))
 
     def _live(self) -> Template:
-        """Whether row c of changes is a run here, as an SQL condition."""
+        """Whether row r of runs is a run here, as an SQL condition."""
         return t"""
-            c.seq <= {self.event_id}
-            AND NOT EXISTS (
-                SELECT FROM removals r
-                WHERE (r.tenant, r.key, r.valid, r.seq)
-                    = (c.tenant, c.key, c.valid, c.seq)
-                  AND r.removed_seq <= {self.event_id}
-            )
+            r.added <= {self.event_id}
+            AND (r.removed IS NULL OR r.removed > {self.event_id})
         """
 
     def _winner(self, key: Template) -> Template:
         """The run deciding the key here, ended ones included, as a query on
-        changes; key is an SQL expression.
+        runs; key is an SQL expression.
         """
         return t"""
-            SELECT * FROM changes c
-            WHERE c.key = {key:q}
-              AND c.valid <= {self.valid_through}
+            SELECT * FROM runs r
+            WHERE r.key = {key:q}
+              AND r.valid <= {self.valid_through}
               AND {self._live():q}
-            ORDER BY c.valid DESC
+            ORDER BY r.valid DESC
             LIMIT 1
         """
 
@@ -604,10 +557,11 @@ class Snapshot:
         winner = self._winner(t"{key}")
         with self.reader._transaction() as db:
             row = db.execute(t"""
-                SELECT w.valid, w.seq, e.committed_at, e.source,
+                SELECT w.valid, w.added, e.committed_at, e.source,
                        w.kind, w.bool_value, w.int_value, w.float_value,
                        w.str_value
-                FROM ({winner:q}) AS w JOIN events e USING (tenant, seq)
+                FROM ({winner:q}) AS w
+                    JOIN events e ON (e.tenant, e.seq) = (w.tenant, w.added)
             """).fetchone()
         return None if row is None else _run(row)
 
@@ -615,12 +569,13 @@ class Snapshot:
         """Returns key's runs as of event_id, at every valid time."""
         with self.reader._transaction() as db:
             rows = db.execute(t"""
-                SELECT c.valid, c.seq, e.committed_at, e.source,
-                       c.kind, c.bool_value, c.int_value, c.float_value,
-                       c.str_value
-                FROM changes c JOIN events e USING (tenant, seq)
-                WHERE c.key = {key} AND {self._live():q}
-                ORDER BY c.valid
+                SELECT r.valid, r.added, e.committed_at, e.source,
+                       r.kind, r.bool_value, r.int_value, r.float_value,
+                       r.str_value
+                FROM runs r
+                    JOIN events e ON (e.tenant, e.seq) = (r.tenant, r.added)
+                WHERE r.key = {key} AND {self._live():q}
+                ORDER BY r.valid
             """).fetchall()
         return [_run(row) for row in rows]
 
@@ -662,7 +617,7 @@ class Snapshot:
                 SELECT w.key, e.embedding IS NULL, w.kind, w.bool_value,
                        w.int_value, w.float_value, w.str_value
                 FROM ({self._winners():q}) AS w
-                    LEFT JOIN embeddings e USING (tenant, key, valid, seq)
+                    LEFT JOIN embeddings e USING (tenant, key, valid, added)
                 WHERE w.kind <> 'delete'
                 ORDER BY e.embedding <=> {_vector(query)}::vector NULLS FIRST,
                          w.key
@@ -679,9 +634,9 @@ class Snapshot:
         """Returns every valid time when some key changes, as of event_id."""
         with self.reader._transaction() as db:
             rows = db.execute(t"""
-                SELECT DISTINCT c.valid FROM changes c
+                SELECT DISTINCT r.valid FROM runs r
                 WHERE {self._live():q}
-                ORDER BY c.valid
+                ORDER BY r.valid
             """).fetchall()
         return [valid for (valid,) in rows]
 

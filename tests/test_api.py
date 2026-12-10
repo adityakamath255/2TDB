@@ -243,20 +243,17 @@ def test_history_blame_and_diff_explain_a_change(app, new_key):
     history = app.get(
         "/history", params={"key": "seats"}, headers=auth(key)
     ).json()
-    assert [(entry["source"], entry["edit"]["op"]) for entry in history] == [
-        ("signup", "set"),
-        ("msg-7", "remove"),
-    ]
+    assert [
+        (entry["run"]["source"], entry["run"]["value"], entry["withdrawn_by"])
+        for entry in history
+    ] == [("signup", 1, 2)]
     diff = app.get("/diff", params={"from_event": 1}, headers=auth(key)).json()
     assert diff["changes"] == {
         "plan": {"change": "changed", "before": "free", "after": "pro"},
         "seats": {"change": "removed", "before": 1, "after": None},
     }
     event = app.get("/events/2", headers=auth(key)).json()
-    assert (event["source"], [edit["op"] for edit in event["edits"]]) == (
-        "msg-7",
-        ["set", "remove"],
-    )
+    assert (event["id"], event["source"]) == (2, "msg-7")
     assert app.get("/events/3", headers=auth(key)).status_code == 404
 
 

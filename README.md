@@ -1,6 +1,6 @@
 # 2TDB
 
-2TDB is a bitemporal key-value store served over HTTP. It records when each value was true (valid time) and when the store learned it (transaction time), so it can answer both "what was true on 1 March?" and "what did we believe on 5 March?". History is append-only. A correction is a new event that edits a key's timeline, and earlier answers stay reproducible. It runs on Postgres, keeps each tenant's history apart with row-level security, and can search facts by meaning with pgvector. The repository also holds a customer-support agent on Claude Haiku 5.5 whose only memory is a 2TDB store, and an evaluation comparing it with plain retrieval-augmented generation.
+2TDB is a bitemporal key-value store served over HTTP. It records when each value was true (valid time) and when the store learned it (transaction time), so it can answer both "what was true on 1 March?" and "what did we believe on 5 March?". Nothing it records is lost. A correction is a new event that edits a key's timeline, and what an earlier event reads never changes. It runs on Postgres, keeps each tenant's history apart with row-level security, and can search facts by meaning with pgvector. The repository also holds a customer-support agent on Claude Haiku 5.5 whose only memory is a 2TDB store, and an evaluation comparing it with plain retrieval-augmented generation.
 
 The earlier Rust library, an embedded store on SQLite, is on the [`rust`](https://github.com/adityakamath255/2TDB/tree/rust) branch. Its predecessor in Python is [TTDB](https://github.com/adityakamath255/TTDB).
 
@@ -65,7 +65,7 @@ Every read of a snapshot returns its coordinates, and passing those coordinates 
 
 ## Model
 
-A store is a log of events. Each event has a number (1, 2, 3, ... per tenant, without gaps), the time it was committed, a source naming where it came from, and one or more edits. A key's timeline is a series of runs: each gives the key a value, or no value, from its start until the key's next run starts. Values are booleans, 64-bit integers, finite floats or strings.
+A store is a log of events. Each event has a number (1, 2, 3, ... per tenant, without gaps), the time it was committed, and a source naming where it came from, and applies one or more edits. A key's timeline is a series of runs: each gives the key a value, or no value, from its start until the key's next run starts. Values are booleans, 64-bit integers, finite floats or strings.
 
 An edit changes one key's runs and names the starts it touches:
 
@@ -86,11 +86,11 @@ Reads take a snapshot as query parameters: `event` or `known_at` for the transac
 | Endpoint | Returns |
 |---|---|
 | `POST /events` | applies `{"source", "based_on", "edits": [...]}` as one event, and returns its number with each edited key's runs right after it; `based_on` is optional |
-| `GET /events/{id}` | an event with its edits |
+| `GET /events/{id}` | an event's number, commit time and source |
 | `GET /value?key=` | a key's value at a snapshot |
 | `GET /blame?key=` | the run that decides that value, with its event and source |
 | `GET /timeline?key=` | a key's runs as of a snapshot's event, at every valid time |
-| `GET /history?key=` | every edit of a key, in the order applied |
+| `GET /history?key=` | every run of a key ever recorded, with the event that withdrew it, if one has |
 | `GET /state` | every key's value at a snapshot |
 | `GET /search?q=&limit=` | the values at a snapshot closest in meaning to `q`, if search is on |
 | `GET /changepoints` | every valid time at which some key changes |
@@ -105,9 +105,9 @@ The API calls a Python library, imported as `py2tdb` because a module name can't
 
 ## Storage
 
-Events, their edits and the runs they produce live in append-only tables. A run that is replaced, moved, removed or merged keeps its row, and a row in a removals table names the event that withdrew it; a snapshot skips the runs withdrawn by its last event. The service logs in as a role that may only select and insert, and only within the tenant set for the transaction, so a missing filter can't leak another tenant's rows. Commits for one tenant take turns under an advisory lock, which keeps event numbers in commit order and commit times non-decreasing. A retry that arrives while its first attempt is still committing waits for the lock and then finds that attempt's event. Values sit in typed columns with CHECK constraints, so the database can't hold a value that contradicts its type.
+Each run is a row naming the event that added it and, once a later event replaces, moves, removes or merges it, the event that withdrew it. A snapshot reads the runs added by its last event and not withdrawn by then. Rows are never deleted, and the only change to one is filling in the event that withdrew it. An exclusion constraint keeps at most one run of a key at each start at any event. The service logs in as a role that may only read, append the tenant's next event, and add or withdraw runs for the event its own transaction appended, all within the tenant set for the transaction. So a missing filter can't leak another tenant's rows, and once an event is committed, nothing the service does changes what it reads. Commits for one tenant take turns under an advisory lock, which keeps event numbers in commit order and commit times non-decreasing. A retry that arrives while its first attempt is still committing waits for the lock and then finds that attempt's event. Values sit in typed columns with CHECK constraints, so the database can't hold a value that contradicts its type.
 
-The database owner can erase data that must not be kept. `erase_key(tenant, key)` deletes a key's edits and runs and records the erasure as an event, and `erase_tenant(tenant)` deletes a tenant with its history and API keys. Erasing a key also empties the stored hashes of the requests that edited it, since a hash could confirm a guess at an erased value; retrying such a request then fails as a reused idempotency key.
+The database owner can erase data that must not be kept. `erase_key(tenant, key)` deletes a key's runs and records the erasure as an event, and `erase_tenant(tenant)` deletes a tenant with its history and API keys. Erasing a key also empties the stored hashes of the requests that changed it, since a hash could confirm a guess at an erased value; retrying such a request then fails as a reused idempotency key.
 
 With search on, the default, each run's text (`key: value`) is embedded with all-MiniLM-L6-v2 when it is committed, into a table beside the log. Search ranks only the runs that decide each key at the snapshot, so it can search what was known at any point.
 
@@ -121,7 +121,7 @@ Until it has run, `/search` answers 503 with a message naming the command. Rerun
 
 ## Agent and evaluation
 
-`py2tdb.agent` is a support agent built with LangChain's `create_agent` on Claude Haiku 5.5. It handles each message without chat history and reaches the store only through the HTTP API, with the customer's API key. Its tools read every fact on a date (`facts`), a key's runs (`timeline`), every edit of a key (`history`) and facts by meaning (`search`). `edit` commits set, move and remove edits as one event with the message ID as the source, and gets back the edited keys' timelines or the reason for a refusal. The tools take and show valid times as dates, which they send as midnight UTC. Facts are restricted to a fixed list of typed attributes plus free-text notes.
+`py2tdb.agent` is a support agent built with LangChain's `create_agent` on Claude Haiku 5.5. It handles each message without chat history and reaches the store only through the HTTP API, with the customer's API key. Its tools read every fact on a date (`facts`), a key's runs (`timeline`), every run a key ever had, including withdrawn ones (`history`) and facts by meaning (`search`). `edit` commits set, move and remove edits as one event with the message ID as the source, and gets back the edited keys' timelines or the reason for a refusal. The tools take and show valid times as dates, which they send as midnight UTC. Facts are restricted to a fixed list of typed attributes plus free-text notes.
 
 The evaluation feeds 26 messages from one customer, January to October 2026, to the agent and to a baseline that stores the raw messages and answers from the five closest by meaning. The messages include changes, back-dated and scheduled facts, and eight corrections. Both then answer 24 questions: about current facts, facts at an earlier date, and what the records said before a correction. Answers are compared exactly after normalising case, spacing and punctuation.
 
@@ -178,7 +178,7 @@ CI runs the same tests on pushes to `main` and on pull requests, after `uv run r
 ## Limitations
 
 - Search ranks every key's current fact without an index, so its cost grows with the number of keys in a tenant, like `state` (about 20 ms at 1,000 keys).
-- A read walks past every withdrawn run that starts between the run it wants and the read time. At 1,000 keys of 200 runs, `state` took 18 ms with none withdrawn, 46 ms with every other run withdrawn, and 219 ms with each key's latest 100 withdrawn. Replacing a run's value doesn't add to this, only removing, moving or merging runs.
+- A read walks past every withdrawn run that starts between the run it wants and the read time. At 1,000 keys of 200 runs, `state` took 19 ms with none withdrawn, 20 ms with every other run withdrawn, and 43 ms with each key's latest 100 withdrawn. Replacing a run's value doesn't add to this, only removing, moving or merging runs.
 - One tenant's commits run one at a time, so a stuck writer holds up that tenant until it times out.
 - The evaluation is one scripted customer and 24 questions. The correction cases were also used to choose the correction model and write the agent's prompt, so they test the situations it was designed for rather than unseen ones. The baseline retrieves five messages; with this few messages, putting all of them in the prompt would be a stronger baseline.
 - The evaluation asks about the transaction axis only relative to a correction ("before the customer corrected it"), never as of a date. The agent's tools see each fact's source message but not when it arrived, and commit times are when the evaluation ran.

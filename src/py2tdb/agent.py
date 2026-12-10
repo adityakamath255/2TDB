@@ -101,7 +101,7 @@ customer in one or two sentences.
 
 On a staff question, find the answer with the tools: `facts` for every key's
 value on a date, `timeline` for a key's values over time, `history` for every
-edit of a key, including values later corrected, and `search` for keys by
+run of a key ever recorded, including withdrawn ones, and `search` for keys by
 meaning. Follow any answer format the question asks for, and say "unknown"
 when the store doesn't have the answer.
 """
@@ -225,18 +225,15 @@ def _timeline(key: str, runs: list[dict[str, Any]]) -> str:
     return f"{key}:\n" + ("\n".join(lines) or "(nothing recorded)")
 
 
-def _edit_line(entry: dict[str, Any]) -> str:
-    edit = entry["edit"]
-    match edit["op"]:
-        case "set":
-            what = f"set {_value(edit['value'])} from {_shown(edit['from'])}"
-        case "move":
-            what = f"move {_shown(edit['from'])} to {_shown(edit['to'])}"
-        case "remove":
-            what = f"remove {_shown(edit['from'])}"
-        case op:
-            raise ValueError(f"unknown edit op {op!r}")
-    return f"{entry['source']}: {what}"
+def _history_line(entry: dict[str, Any]) -> str:
+    run = entry["run"]
+    line = (
+        f"event {run['event']} ({run['source']}): {_value(run['value'])} "
+        f"from {_shown(run['from'])}"
+    )
+    if entry["withdrawn_by"] is not None:
+        line += f", withdrawn by event {entry['withdrawn_by']}"
+    return line
 
 
 def _get(context: Context, path: str, **params: str) -> Any:
@@ -295,11 +292,11 @@ def timeline(key: str, runtime: ToolRuntime[Context]) -> str:
 
 @tool
 def history(key: str, runtime: ToolRuntime[Context]) -> str:
-    """Returns every edit of key in the order applied, each with its
-    message, including values later corrected.
+    """Returns every run of key ever recorded, each with the event and
+    message that recorded it and the event that withdrew it, if one has.
     """
     entries = _get(runtime.context, "/history", key=key)
-    return "\n".join(map(_edit_line, entries)) or "(nothing recorded)"
+    return "\n".join(map(_history_line, entries)) or "(nothing recorded)"
 
 
 @tool

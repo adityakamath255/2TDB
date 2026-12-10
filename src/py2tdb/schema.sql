@@ -1,6 +1,7 @@
 -- run by the database owner on an empty database. the app connects as
--- pg2tdb_app, which may only read and append, and only within the tenant
--- named by the transaction-local setting app.tenant.
+-- pg2tdb_app, which may only read, append an event, and add runs and mark
+-- live runs withdrawn for the event its transaction appends, all within the
+-- tenant named by the transaction-local setting app.tenant.
 
 DO $$
 BEGIN
@@ -31,6 +32,9 @@ CREATE TABLE events (
     -- hash of the request as py2tdb.store._request_hash computes it
     idempotency_key text CHECK (idempotency_key <> ''),
     request_hash    bytea,
+    -- the transaction that committed the event; only it may write the
+    -- event's rows
+    xact            xid8 NOT NULL DEFAULT pg_current_xact_id(),
     CHECK ((idempotency_key IS NULL) = (request_hash IS NULL)),
     PRIMARY KEY (tenant, seq),
     UNIQUE (tenant, idempotency_key)
@@ -38,74 +42,55 @@ CREATE TABLE events (
 
 CREATE INDEX events_by_time ON events (tenant, committed_at);
 
+CREATE FUNCTION newest_event() RETURNS bigint
+LANGUAGE sql STABLE
+RETURN (SELECT max(seq) FROM events WHERE tenant = current_tenant());
+
+-- the event this transaction committed, if it is the newest
+CREATE FUNCTION open_event() RETURNS bigint
+LANGUAGE sql STABLE
+RETURN (
+    SELECT seq FROM events
+    WHERE tenant = current_tenant() AND seq = newest_event()
+      AND xact = pg_current_xact_id()
+);
+
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
 CREATE EXTENSION IF NOT EXISTS vector;
 
 -- a value of kind 'delete' is no value
 CREATE TYPE value_kind AS ENUM ('bool', 'int', 'float', 'str', 'delete');
 
-CREATE TYPE edit_op AS ENUM ('set', 'move', 'remove');
-
--- the edits each event applied, as written
-CREATE TABLE edits (
-    tenant      bigint NOT NULL DEFAULT current_tenant(),
-    seq         bigint NOT NULL,
-    position    integer NOT NULL CHECK (position >= 0),
-    op          edit_op NOT NULL,
-    key         text COLLATE "C" NOT NULL CHECK (key <> ''),
-    valid       timestamptz NOT NULL CHECK (isfinite(valid)),
-    moved_to    timestamptz CHECK (isfinite(moved_to)),
-    kind        value_kind,
-    bool_value  boolean,
-    int_value   bigint,
-    float_value double precision
-        CHECK (float_value NOT IN ('NaN', 'Infinity', '-Infinity')),
-    str_value   text,
-    PRIMARY KEY (tenant, seq, position),
-    FOREIGN KEY (tenant, seq) REFERENCES events,
-    CHECK ((op = 'move') = (moved_to IS NOT NULL)),
-    CHECK ((op = 'set') = (kind IS NOT NULL)),
-    CHECK ((kind IS NOT DISTINCT FROM 'bool') = (bool_value IS NOT NULL)
-       AND (kind IS NOT DISTINCT FROM 'int') = (int_value IS NOT NULL)
-       AND (kind IS NOT DISTINCT FROM 'float') = (float_value IS NOT NULL)
-       AND (kind IS NOT DISTINCT FROM 'str') = (str_value IS NOT NULL))
-);
-
-CREATE INDEX edits_by_key ON edits (tenant, key, seq);
-
--- a run: key's value from valid until the key's next run starts. a row
--- counts from event seq until a removal names it.
-CREATE TABLE changes (
+-- a run: key's value from valid until the key's next run starts, recorded
+-- by event added and withdrawn by event removed, if any: replaced, moved,
+-- removed, or merged into an equal run before it. a run counts at the
+-- events from added up to, not including, removed.
+CREATE TABLE runs (
     tenant      bigint NOT NULL DEFAULT current_tenant(),
     -- byte order, so key order in SQL matches Python's string order
     key         text COLLATE "C" NOT NULL CHECK (key <> ''),
     valid       timestamptz NOT NULL CHECK (isfinite(valid)),
-    seq         bigint NOT NULL,
+    added       bigint NOT NULL,
+    removed     bigint CHECK (removed > added),
     kind        value_kind NOT NULL,
     bool_value  boolean,
     int_value   bigint,
     float_value double precision
         CHECK (float_value NOT IN ('NaN', 'Infinity', '-Infinity')),
     str_value   text,
-    PRIMARY KEY (tenant, key, valid, seq),
-    FOREIGN KEY (tenant, seq) REFERENCES events,
+    PRIMARY KEY (tenant, key, valid, added),
+    FOREIGN KEY (tenant, added) REFERENCES events,
+    FOREIGN KEY (tenant, removed) REFERENCES events,
     CHECK ((kind = 'bool') = (bool_value IS NOT NULL)
        AND (kind = 'int') = (int_value IS NOT NULL)
        AND (kind = 'float') = (float_value IS NOT NULL)
-       AND (kind = 'str') = (str_value IS NOT NULL))
-);
-
--- a run that stopped counting at event removed_seq: replaced, moved,
--- removed, or merged into an equal run before it
-CREATE TABLE removals (
-    tenant      bigint NOT NULL DEFAULT current_tenant(),
-    key         text COLLATE "C" NOT NULL,
-    valid       timestamptz NOT NULL,
-    seq         bigint NOT NULL,
-    removed_seq bigint NOT NULL,
-    PRIMARY KEY (tenant, key, valid, seq),
-    FOREIGN KEY (tenant, key, valid, seq) REFERENCES changes,
-    FOREIGN KEY (tenant, removed_seq) REFERENCES events,
-    CHECK (removed_seq > seq)
+       AND (kind = 'str') = (str_value IS NOT NULL)),
+    -- at most one run of a key starts at a valid time at any event
+    EXCLUDE USING gist (
+        tenant WITH =, key WITH =, valid WITH =,
+        int8range(added, removed) WITH &&
+    )
 );
 
 -- "key: value" of a run with a value, embedded by py2tdb.embedding.MODEL.
@@ -115,25 +100,41 @@ CREATE TABLE embeddings (
     tenant    bigint NOT NULL DEFAULT current_tenant(),
     key       text COLLATE "C" NOT NULL,
     valid     timestamptz NOT NULL,
-    seq       bigint NOT NULL,
+    added     bigint NOT NULL,
     embedding vector(384) NOT NULL,
-    PRIMARY KEY (tenant, key, valid, seq),
-    FOREIGN KEY (tenant, key, valid, seq) REFERENCES changes
+    PRIMARY KEY (tenant, key, valid, added),
+    FOREIGN KEY (tenant, key, valid, added) REFERENCES runs
 );
 
+-- the app writes rows only for the event its transaction commits, so what
+-- an event reads never changes once it is committed
 ALTER TABLE events ENABLE ROW LEVEL SECURITY;
-ALTER TABLE edits ENABLE ROW LEVEL SECURITY;
-ALTER TABLE changes ENABLE ROW LEVEL SECURITY;
-ALTER TABLE removals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE embeddings ENABLE ROW LEVEL SECURITY;
-CREATE POLICY own_tenant ON events USING (tenant = current_tenant());
-CREATE POLICY own_tenant ON edits USING (tenant = current_tenant());
-CREATE POLICY own_tenant ON changes USING (tenant = current_tenant());
-CREATE POLICY own_tenant ON removals USING (tenant = current_tenant());
-CREATE POLICY own_tenant ON embeddings USING (tenant = current_tenant());
+CREATE POLICY own_tenant ON events FOR SELECT
+    USING (tenant = current_tenant());
+CREATE POLICY next_event ON events FOR INSERT
+    WITH CHECK (
+        tenant = current_tenant() AND seq = coalesce(newest_event(), 0) + 1
+        AND xact = pg_current_xact_id()
+    );
+CREATE POLICY own_tenant ON runs FOR SELECT
+    USING (tenant = current_tenant());
+CREATE POLICY add ON runs FOR INSERT
+    WITH CHECK (
+        tenant = current_tenant() AND added = open_event()
+        AND removed IS NULL
+    );
+CREATE POLICY withdraw ON runs FOR UPDATE
+    USING (tenant = current_tenant() AND removed IS NULL)
+    WITH CHECK (removed = open_event());
+CREATE POLICY own_tenant ON embeddings FOR SELECT
+    USING (tenant = current_tenant());
+CREATE POLICY add ON embeddings FOR INSERT
+    WITH CHECK (tenant = current_tenant() AND added = open_event());
 
-GRANT SELECT, INSERT ON events, edits, changes, removals, embeddings
-    TO pg2tdb_app;
+GRANT SELECT, INSERT ON events, runs, embeddings TO pg2tdb_app;
+GRANT UPDATE (removed) ON runs TO pg2tdb_app;
 
 -- API keys are stored as SHA-256 hashes; a key is shown once, by
 -- create_api_key. the app can only resolve a key, through api_key_tenant.
@@ -173,7 +174,7 @@ GRANT EXECUTE ON FUNCTION api_key_tenant TO pg2tdb_app;
 
 -- erasure is for data that must not be kept, and runs as the database owner.
 -- erase_key returns the event recording the erasure. the hashes of the
--- requests that edited the key could confirm a guess at an erased value, so
+-- requests that changed the key could confirm a guess at an erased value, so
 -- they become empty, and a retry of such a request fails as a reused
 -- idempotency key.
 CREATE FUNCTION erase_key(tenant_id bigint, erased text) RETURNS bigint
@@ -183,18 +184,18 @@ DECLARE
 BEGIN
     PERFORM pg_advisory_xact_lock(tenant_id);
     IF NOT EXISTS (
-        SELECT FROM edits WHERE tenant = tenant_id AND key = erased
+        SELECT FROM runs WHERE tenant = tenant_id AND key = erased
     ) THEN
         RAISE EXCEPTION 'tenant % has no key %', tenant_id, erased;
     END IF;
     UPDATE events SET request_hash = ''
     WHERE tenant = tenant_id AND request_hash IS NOT NULL AND seq IN (
-        SELECT seq FROM edits WHERE tenant = tenant_id AND key = erased
+        SELECT added FROM runs WHERE tenant = tenant_id AND key = erased
+        UNION
+        SELECT removed FROM runs WHERE tenant = tenant_id AND key = erased
     );
     DELETE FROM embeddings WHERE tenant = tenant_id AND key = erased;
-    DELETE FROM removals WHERE tenant = tenant_id AND key = erased;
-    DELETE FROM changes WHERE tenant = tenant_id AND key = erased;
-    DELETE FROM edits WHERE tenant = tenant_id AND key = erased;
+    DELETE FROM runs WHERE tenant = tenant_id AND key = erased;
     INSERT INTO events (tenant, seq, committed_at, source)
     SELECT tenant_id, max(seq) + 1,
            greatest(clock_timestamp(), max(committed_at)),
@@ -211,9 +212,7 @@ LANGUAGE plpgsql AS $$
 BEGIN
     PERFORM pg_advisory_xact_lock(tenant_id);
     DELETE FROM embeddings WHERE tenant = tenant_id;
-    DELETE FROM removals WHERE tenant = tenant_id;
-    DELETE FROM changes WHERE tenant = tenant_id;
-    DELETE FROM edits WHERE tenant = tenant_id;
+    DELETE FROM runs WHERE tenant = tenant_id;
     DELETE FROM events WHERE tenant = tenant_id;
     DELETE FROM api_keys WHERE tenant = tenant_id;
     DELETE FROM tenants WHERE id = tenant_id;
