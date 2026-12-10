@@ -57,7 +57,7 @@ def test_transaction_time_travel_reflects_each_commit(store):
     assert store.at(1).get("x") == 1
     assert store.at(2).get("x") == 2
     assert store.latest().get("x") is None
-    assert store.latest().valid_at(JAN).get("x") == 2
+    assert store.latest().with_valid_at(JAN).get("x") == 2
     assert store.latest().get("y") == 9
     assert store.length() == 3
     with pytest.raises(OutOfRange) as raised:
@@ -95,19 +95,19 @@ def test_a_set_at_a_run_start_replaces_its_value(store):
     commit(store, Set("x", JAN, 2))
 
     assert runs(store.latest(), "x") == [(JAN, 2)]
-    assert store.at(1).valid_at(JAN).get("x") == 1
+    assert store.at(1).with_valid_at(JAN).get("x") == 1
 
 
 def test_a_move_shifts_a_start_and_blame_names_the_correction(store):
     store.commit([Set("seats", JAN, 5), Set("seats", MAY, 8)], source="msg-1")
     store.commit([Move("seats", MAY, MAR)], source="msg-2")
 
-    april = store.latest().valid_at(day("2026-04-01"))
+    april = store.latest().with_valid_at(day("2026-04-01"))
     assert runs(april, "seats") == [(JAN, 5), (MAR, 8)]
     assert april.blame("seats") == Run(
         MAR, 8, 2, store.event(2).committed_at, "msg-2"
     )
-    assert store.at(1).valid_at(day("2026-04-01")).get("seats") == 5
+    assert store.at(1).with_valid_at(day("2026-04-01")).get("seats") == 5
 
 
 def test_a_removed_run_gives_way_to_the_run_before_it_and_equal_runs_merge(
@@ -253,7 +253,7 @@ def test_reads_agree_with_a_replay_of_the_committed_edits(store):
             for time_ in starts:
                 held = [s for s in replayed[key] if s <= time_]
                 expected = replayed[key][max(held)] if held else None
-                got = snapshot.valid_at(time_).get(key)
+                got = snapshot.with_valid_at(time_).get(key)
                 assert (type(got), got) == (type(expected), expected)
     assert applied == {Set, Move, Remove}
 
@@ -283,7 +283,7 @@ def test_scheduled_changes_wait_for_their_valid_time(store):
 
     now = store.latest()
     assert now.get("price") == 3
-    assert now.valid_at(future).get("price") == 4
+    assert now.with_valid_at(future).get("price") == 4
     assert now.state() == {"price": 3}
 
 
@@ -317,7 +317,9 @@ def test_diff_spans_both_axes_and_tells_types_apart(store):
         "drop": Removed(3),
         "flag": Changed(1, True),
     }
-    assert now.valid_at(JAN).diff(now.valid_at(JUL)) == {"x": Changed(1, 2)}
+    assert now.with_valid_at(JAN).diff(now.with_valid_at(JUL)) == {
+        "x": Changed(1, 2)
+    }
 
 
 def test_changepoints_enumerate_the_valid_axis(store):
@@ -339,10 +341,12 @@ def test_blame_names_the_run_in_force_and_its_source(store):
     store.commit([Set("x", MAY, None)], source="message 3")
 
     now = store.latest()
-    assert now.valid_at(day("2026-02-01")).blame("x") == Run(
+    assert now.with_valid_at(day("2026-02-01")).blame("x") == Run(
         JAN, "a", 1, store.event(1).committed_at, "message 1"
     )
-    assert now.valid_at(day("2026-04-01")).blame("x").source == "message 2"
+    assert (
+        now.with_valid_at(day("2026-04-01")).blame("x").source == "message 2"
+    )
     assert now.get("x") is None
     ended = now.blame("x")
     assert (ended.event_id, ended.value) == (3, None)
@@ -452,7 +456,7 @@ def test_reads_reject_timestamps_without_an_offset(store):
     with pytest.raises(InvalidInput):
         store.known_at(datetime(2020, 1, 1))
     with pytest.raises(InvalidInput):
-        store.latest().valid_at(datetime(2020, 1, 1))
+        store.latest().with_valid_at(datetime(2020, 1, 1))
 
 
 def test_every_event_names_its_source(store):
@@ -586,7 +590,7 @@ def test_a_tenant_cannot_write_into_another(new_store, connect_app):
             "SELECT set_config('app.tenant', %s, true)", [str(b.tenant)]
         )
         app.execute(
-            "INSERT INTO events (tenant, seq, committed_at, source)"
+            "INSERT INTO events (tenant, id, committed_at, source)"
             " VALUES (%s, 1, now(), 'x')",
             [a.tenant],
         )
@@ -604,13 +608,13 @@ def test_the_app_cannot_change_what_a_committed_event_reads(
             "INSERT INTO runs (key, valid, added, kind, int_value)"
             " VALUES ('x', now(), 2, 'int', 3)"
         ),
-        "UPDATE runs SET removed = 2 WHERE removed IS NULL",
+        "UPDATE runs SET withdrawn = 2 WHERE withdrawn IS NULL",
         # a new event with another transaction's rows
         (
-            "INSERT INTO events (seq, committed_at, source, xact)"
+            "INSERT INTO events (id, committed_at, source, xact)"
             " VALUES (3, now(), 'x', '1')"
         ),
-        "UPDATE runs SET removed = NULL",
+        "UPDATE runs SET withdrawn = NULL",
         "UPDATE runs SET int_value = 3",
         "DELETE FROM runs",
         "DELETE FROM events",
@@ -639,7 +643,7 @@ def test_the_app_cannot_change_what_a_committed_event_reads(
             " VALUES (%s, 'y', now(), 1, 'int', 'not an int')"
         ),
         (
-            "INSERT INTO runs (tenant, key, valid, added, removed, kind,"
+            "INSERT INTO runs (tenant, key, valid, added, withdrawn, kind,"
             " int_value) VALUES (%s, 'y', now(), 1, 1, 'int', 1)"
         ),
     ],
@@ -702,7 +706,7 @@ def test_commit_times_never_go_backwards(store, owner):
     # an event stamped an hour ahead stands in for a clock that later
     # steps back
     [(ahead,)] = owner.execute(
-        "INSERT INTO events (tenant, seq, committed_at, source)"
+        "INSERT INTO events (tenant, id, committed_at, source)"
         " VALUES (%s, 1, now() + interval '1 hour', 'test')"
         " RETURNING committed_at",
         [store.tenant],
@@ -723,7 +727,7 @@ def test_search_ranks_only_the_facts_held_at_the_snapshot(store):
     now = store.latest()
     assert list(now.search("city Mumbai")) == ["city", "plan"]
     assert now.search("city Mumbai", limit=1) == {"city": "Pune"}
-    assert now.valid_at(day("2026-06-01")).search("city", limit=1) == {
+    assert now.with_valid_at(day("2026-06-01")).search("city", limit=1) == {
         "city": "Mumbai"
     }
     assert store.at(1).search("beagle", limit=1) == {"pet": "a beagle"}

@@ -20,12 +20,12 @@ CREATE TABLE tenants (
     name text NOT NULL UNIQUE CHECK (name <> '')
 );
 
--- seq numbers each tenant's events 1, 2, 3, ... without gaps; commits take
+-- id numbers each tenant's events 1, 2, 3, ... without gaps; commits take
 -- the next number under a per-tenant lock, so numbers follow commit order
 CREATE TABLE events (
     tenant          bigint NOT NULL DEFAULT current_tenant()
         REFERENCES tenants,
-    seq             bigint NOT NULL CHECK (seq > 0),
+    id              bigint NOT NULL CHECK (id > 0),
     committed_at    timestamptz NOT NULL CHECK (isfinite(committed_at)),
     source          text NOT NULL CHECK (source <> ''),
     -- the client's name for the request, if it gave one, and a SHA-256
@@ -36,7 +36,7 @@ CREATE TABLE events (
     -- event's rows
     xact            xid8 NOT NULL DEFAULT pg_current_xact_id(),
     CHECK ((idempotency_key IS NULL) = (request_hash IS NULL)),
-    PRIMARY KEY (tenant, seq),
+    PRIMARY KEY (tenant, id),
     UNIQUE (tenant, idempotency_key)
 );
 
@@ -44,14 +44,14 @@ CREATE INDEX events_by_time ON events (tenant, committed_at);
 
 CREATE FUNCTION newest_event() RETURNS bigint
 LANGUAGE sql STABLE
-RETURN (SELECT max(seq) FROM events WHERE tenant = current_tenant());
+RETURN (SELECT max(id) FROM events WHERE tenant = current_tenant());
 
 -- the event this transaction committed, if it is the newest
 CREATE FUNCTION open_event() RETURNS bigint
 LANGUAGE sql STABLE
 RETURN (
-    SELECT seq FROM events
-    WHERE tenant = current_tenant() AND seq = newest_event()
+    SELECT id FROM events
+    WHERE tenant = current_tenant() AND id = newest_event()
       AND xact = pg_current_xact_id()
 );
 
@@ -62,17 +62,17 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- a value of kind 'delete' is no value
 CREATE TYPE value_kind AS ENUM ('bool', 'int', 'float', 'str', 'delete');
 
--- a run: key's value from valid until the key's next run starts, recorded
--- by event added and withdrawn by event removed, if any: replaced, moved,
--- removed, or merged into an equal run before it. a run counts at the
--- events from added up to, not including, removed.
+-- a run: key's value from valid until the key's next run starts. added is
+-- the event that recorded it; withdrawn, if set, the event that replaced,
+-- moved or removed it, or merged it into an equal run before it. the run
+-- counts at the events from added up to, not including, withdrawn.
 CREATE TABLE runs (
     tenant      bigint NOT NULL DEFAULT current_tenant(),
     -- byte order, so key order in SQL matches Python's string order
     key         text COLLATE "C" NOT NULL CHECK (key <> ''),
     valid       timestamptz NOT NULL CHECK (isfinite(valid)),
     added       bigint NOT NULL,
-    removed     bigint CHECK (removed > added),
+    withdrawn   bigint CHECK (withdrawn > added),
     kind        value_kind NOT NULL,
     bool_value  boolean,
     int_value   bigint,
@@ -81,7 +81,7 @@ CREATE TABLE runs (
     str_value   text,
     PRIMARY KEY (tenant, key, valid, added),
     FOREIGN KEY (tenant, added) REFERENCES events,
-    FOREIGN KEY (tenant, removed) REFERENCES events,
+    FOREIGN KEY (tenant, withdrawn) REFERENCES events,
     CHECK ((kind = 'bool') = (bool_value IS NOT NULL)
        AND (kind = 'int') = (int_value IS NOT NULL)
        AND (kind = 'float') = (float_value IS NOT NULL)
@@ -89,7 +89,7 @@ CREATE TABLE runs (
     -- at most one run of a key starts at a valid time at any event
     EXCLUDE USING gist (
         tenant WITH =, key WITH =, valid WITH =,
-        int8range(added, removed) WITH &&
+        int8range(added, withdrawn) WITH &&
     )
 );
 
@@ -115,7 +115,7 @@ CREATE POLICY own_tenant ON events FOR SELECT
     USING (tenant = current_tenant());
 CREATE POLICY next_event ON events FOR INSERT
     WITH CHECK (
-        tenant = current_tenant() AND seq = coalesce(newest_event(), 0) + 1
+        tenant = current_tenant() AND id = coalesce(newest_event(), 0) + 1
         AND xact = pg_current_xact_id()
     );
 CREATE POLICY own_tenant ON runs FOR SELECT
@@ -123,18 +123,18 @@ CREATE POLICY own_tenant ON runs FOR SELECT
 CREATE POLICY add ON runs FOR INSERT
     WITH CHECK (
         tenant = current_tenant() AND added = open_event()
-        AND removed IS NULL
+        AND withdrawn IS NULL
     );
 CREATE POLICY withdraw ON runs FOR UPDATE
-    USING (tenant = current_tenant() AND removed IS NULL)
-    WITH CHECK (removed = open_event());
+    USING (tenant = current_tenant() AND withdrawn IS NULL)
+    WITH CHECK (withdrawn = open_event());
 CREATE POLICY own_tenant ON embeddings FOR SELECT
     USING (tenant = current_tenant());
 CREATE POLICY add ON embeddings FOR INSERT
     WITH CHECK (tenant = current_tenant() AND added = open_event());
 
 GRANT SELECT, INSERT ON events, runs, embeddings TO pg2tdb_app;
-GRANT UPDATE (removed) ON runs TO pg2tdb_app;
+GRANT UPDATE (withdrawn) ON runs TO pg2tdb_app;
 
 -- API keys are stored as SHA-256 hashes; a key is shown once, by
 -- create_api_key. the app can only resolve a key, through api_key_tenant.
@@ -189,19 +189,19 @@ BEGIN
         RAISE EXCEPTION 'tenant % has no key %', tenant_id, erased;
     END IF;
     UPDATE events SET request_hash = ''
-    WHERE tenant = tenant_id AND request_hash IS NOT NULL AND seq IN (
+    WHERE tenant = tenant_id AND request_hash IS NOT NULL AND id IN (
         SELECT added FROM runs WHERE tenant = tenant_id AND key = erased
         UNION
-        SELECT removed FROM runs WHERE tenant = tenant_id AND key = erased
+        SELECT withdrawn FROM runs WHERE tenant = tenant_id AND key = erased
     );
     DELETE FROM embeddings WHERE tenant = tenant_id AND key = erased;
     DELETE FROM runs WHERE tenant = tenant_id AND key = erased;
-    INSERT INTO events (tenant, seq, committed_at, source)
-    SELECT tenant_id, max(seq) + 1,
+    INSERT INTO events (tenant, id, committed_at, source)
+    SELECT tenant_id, max(id) + 1,
            greatest(clock_timestamp(), max(committed_at)),
            'erased key ' || erased
     FROM events WHERE tenant = tenant_id
-    RETURNING seq INTO event_id;
+    RETURNING id INTO event_id;
     RETURN event_id;
 END
 $$;

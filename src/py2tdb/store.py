@@ -278,7 +278,7 @@ class Reader:
     @staticmethod
     def _length(db: psycopg.Connection) -> int:
         [(length,)] = db.execute(
-            "SELECT coalesce(max(seq), 0) FROM events"
+            "SELECT coalesce(max(id), 0) FROM events"
         ).fetchall()
         return length
 
@@ -301,7 +301,7 @@ class Reader:
             return Snapshot(self, 0, datetime.now(UTC))
         with self._transaction() as db:
             row = db.execute(
-                t"SELECT committed_at FROM events WHERE seq = {event_id}"
+                t"SELECT committed_at FROM events WHERE id = {event_id}"
             ).fetchone()
             if row is None:
                 raise OutOfRange(event_id, self._length(db))
@@ -312,7 +312,7 @@ class Reader:
         aware(time)
         with self._transaction() as db:
             [(event_id,)] = db.execute(t"""
-                SELECT coalesce(max(seq), 0) FROM events
+                SELECT coalesce(max(id), 0) FROM events
                 WHERE committed_at <= {time}
             """).fetchall()
         return Snapshot(self, event_id, time)
@@ -321,7 +321,7 @@ class Reader:
         """Returns the store after its last event, valid up to now."""
         with self._transaction() as db:
             [(event_id, now)] = db.execute("""
-                SELECT coalesce(max(seq), 0),
+                SELECT coalesce(max(id), 0),
                        greatest(clock_timestamp(), max(committed_at))
                 FROM events
             """).fetchall()
@@ -331,7 +331,7 @@ class Reader:
         """Raises OutOfRange if there is no such event."""
         with self._transaction() as db:
             row = db.execute(t"""
-                SELECT committed_at, source FROM events WHERE seq = {event_id}
+                SELECT committed_at, source FROM events WHERE id = {event_id}
             """).fetchone()
             if row is None:
                 raise OutOfRange(event_id, self._length(db))
@@ -351,15 +351,15 @@ class Reader:
         """
         with self._transaction() as db:
             rows = db.execute(t"""
-                SELECT r.removed, r.valid, r.added, e.committed_at, e.source,
+                SELECT r.withdrawn, r.valid, r.added, e.committed_at, e.source,
                        r.kind, r.bool_value, r.int_value, r.float_value,
                        r.str_value
                 FROM runs r
-                    JOIN events e ON (e.tenant, e.seq) = (r.tenant, r.added)
+                    JOIN events e ON (e.tenant, e.id) = (r.tenant, r.added)
                 WHERE r.key = {key}
                 ORDER BY r.added, r.valid
             """).fetchall()
-        return [RecordedRun(_run(row), removed) for removed, *row in rows]
+        return [RecordedRun(_run(row), by) for by, *row in rows]
 
 
 class Store(Reader):
@@ -404,7 +404,7 @@ class Store(Reader):
             # commit and finds its event here
             if idempotency_key is not None:
                 earlier = db.execute(t"""
-                    SELECT seq, request_hash FROM events
+                    SELECT id, request_hash FROM events
                     WHERE idempotency_key = {idempotency_key}
                 """).fetchone()
                 if earlier is not None:
@@ -419,26 +419,26 @@ class Store(Reader):
                 changed = db.execute(t"""
                     SELECT DISTINCT key FROM runs
                     WHERE key = ANY({keys})
-                      AND (added > {based_on} OR removed > {based_on})
+                      AND (added > {based_on} OR withdrawn > {based_on})
                     ORDER BY key
                 """).fetchall()
                 if changed:
                     raise ChangedSince([key for (key,) in changed], based_on)
             [(event_id,)] = db.execute(t"""
                 INSERT INTO events
-                    (seq, committed_at, source, idempotency_key, request_hash)
-                SELECT coalesce(max(seq), 0) + 1,
+                    (id, committed_at, source, idempotency_key, request_hash)
+                SELECT coalesce(max(id), 0) + 1,
                        greatest(clock_timestamp(), max(committed_at)),
                        {source}, {idempotency_key}, {request_hash}
                 FROM events
-                RETURNING seq
+                RETURNING id
             """).fetchall()
             live: dict[str, Timeline] = {key: {} for key in keys}
             for key, valid, *value in db.execute(t"""
                 SELECT key, valid,
                        kind, bool_value, int_value, float_value, str_value
                 FROM runs
-                WHERE key = ANY({keys}) AND removed IS NULL
+                WHERE key = ANY({keys}) AND withdrawn IS NULL
             """):
                 live[key][valid] = _decode(value)
             timelines = dict(live)
@@ -469,8 +469,8 @@ class Store(Reader):
             # withdrawn
             db.cursor().executemany(
                 """
-                UPDATE runs SET removed = %s
-                WHERE key = %s AND valid = %s AND removed IS NULL
+                UPDATE runs SET withdrawn = %s
+                WHERE key = %s AND valid = %s AND withdrawn IS NULL
                 """,
                 [(event_id, *run) for run in withdrawn],
             )
@@ -513,21 +513,21 @@ class Snapshot:
     """The store at one point on each time axis.
 
     event_id is the last event included (0: before the first event).
-    valid_through is the valid time read at.
+    valid_at is the valid time read at.
     """
 
     reader: Reader
     event_id: int
-    valid_through: datetime
+    valid_at: datetime
 
-    def valid_at(self, time: datetime) -> Snapshot:
-        return replace(self, valid_through=aware(time))
+    def with_valid_at(self, time: datetime) -> Snapshot:
+        return replace(self, valid_at=aware(time))
 
     def _live(self) -> Template:
         """Whether row r of runs is a run here, as an SQL condition."""
         return t"""
             r.added <= {self.event_id}
-            AND (r.removed IS NULL OR r.removed > {self.event_id})
+            AND (r.withdrawn IS NULL OR r.withdrawn > {self.event_id})
         """
 
     def _winner(self, key: Template) -> Template:
@@ -537,7 +537,7 @@ class Snapshot:
         return t"""
             SELECT * FROM runs r
             WHERE r.key = {key:q}
-              AND r.valid <= {self.valid_through}
+              AND r.valid <= {self.valid_at}
               AND {self._live():q}
             ORDER BY r.valid DESC
             LIMIT 1
@@ -561,7 +561,7 @@ class Snapshot:
                        w.kind, w.bool_value, w.int_value, w.float_value,
                        w.str_value
                 FROM ({winner:q}) AS w
-                    JOIN events e ON (e.tenant, e.seq) = (w.tenant, w.added)
+                    JOIN events e ON (e.tenant, e.id) = (w.tenant, w.added)
             """).fetchone()
         return None if row is None else _run(row)
 
@@ -573,7 +573,7 @@ class Snapshot:
                        r.kind, r.bool_value, r.int_value, r.float_value,
                        r.str_value
                 FROM runs r
-                    JOIN events e ON (e.tenant, e.seq) = (r.tenant, r.added)
+                    JOIN events e ON (e.tenant, e.id) = (r.tenant, r.added)
                 WHERE r.key = {key} AND {self._live():q}
                 ORDER BY r.valid
             """).fetchall()

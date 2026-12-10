@@ -63,7 +63,7 @@ class At(BaseModel, extra="forbid"):
         return (
             snapshot
             if self.valid_at is None
-            else snapshot.valid_at(self.valid_at)
+            else snapshot.with_valid_at(self.valid_at)
         )
 
 
@@ -198,7 +198,7 @@ class SnapshotOut:
 
     @classmethod
     def of(cls, snapshot: Snapshot) -> SnapshotOut:
-        return cls(snapshot.event_id, snapshot.valid_through)
+        return cls(snapshot.event_id, snapshot.valid_at)
 
 
 @dataclass(frozen=True)
