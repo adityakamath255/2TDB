@@ -38,8 +38,9 @@ from py2tdb.store import Embed, Reader, Snapshot, Store
 
 class At(BaseModel, extra="forbid"):
     """A snapshot: the latest event, or the one named by event or known_at,
-    read at valid_at (default: that event's commit time, known_at, or now
-    for the latest event and event 0, the empty store).
+    read at valid_at, by default the moment it stands for: that event's
+    commit time, known_at, or now for the latest event and event 0, the
+    empty store.
     """
 
     event: int | None = None
