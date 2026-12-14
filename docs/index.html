@@ -9,38 +9,38 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500&display=swap"
       rel="stylesheet">
     <style>
     :root {
-      --bg: #f7f7f4;
-      --surface: #ffffff;
-      --text: #1c1d1f;
-      --muted: #5b5e64;
-      --line: #d9dad5;
-      --grid: #ebebe6;
-      --accent: #2456c7;
-      --accent-soft: #e4ebfa;
-      --mark: #1c1d1f;
-      --band-a: #ecece6;
-      --band-b: #dcddd6;
-      --code-bg: #f0f0eb;
+      --paper: #f7f4ee;
+      --raised: #efe9df;
+      --text: #1f1b16;
+      --text-2: #5e554a;
+      --text-3: #736a5e;
+      --rule: rgba(31, 27, 22, 0.1);
+      --rule-strong: rgba(31, 27, 22, 0.28);
+      --ink: #1f3a66;
+      --ink-wash: color-mix(in srgb, var(--ink) 14%, var(--paper));
+      --band-a: #ede8de;
+      --band-b: #e2dccf;
+      --sans: "Public Sans", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #141517;
-        --surface: #1c1d20;
-        --text: #e8e8e4;
-        --muted: #a2a5ab;
-        --line: #34363b;
-        --grid: #26282c;
-        --accent: #8fb0f5;
-        --accent-soft: #24304a;
-        --mark: #f2f2ee;
-        --band-a: #2a2c30;
-        --band-b: #36383d;
-        --code-bg: #232428;
+        --paper: #161513;
+        --raised: #262421;
+        --text: #efe9de;
+        --text-2: #aaa398;
+        --text-3: #8f897f;
+        --rule: rgba(239, 233, 222, 0.1);
+        --rule-strong: rgba(239, 233, 222, 0.24);
+        --ink: #9fb6de;
+        --ink-wash: color-mix(in srgb, var(--ink) 18%, var(--paper));
+        --band-a: #25231f;
+        --band-b: #302d28;
         color-scheme: dark;
       }
     }
@@ -52,27 +52,29 @@
     }
     body {
       margin: 0;
-      background: var(--bg);
+      background: var(--paper);
       color: var(--text);
-      font: 400 15px/1.55 "IBM Plex Sans", system-ui, sans-serif;
+      font: 400 17px/1.5 var(--sans);
     }
     ::selection {
-      background: var(--accent-soft);
+      background: var(--ink-wash);
       color: var(--text);
     }
     a {
-      color: var(--accent);
+      color: var(--ink);
       text-underline-offset: 0.18em;
     }
     :focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--ink);
       outline-offset: 2px;
-      border-radius: 4px;
     }
-    code,
-    .mono {
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-size: 0.92em;
+    code {
+      font-family: var(--mono);
+      font-size: 0.82em;
+    }
+    s {
+      color: var(--text-3);
+      text-decoration-thickness: 1.5px;
     }
     .wrap {
       max-width: 1120px;
@@ -80,67 +82,43 @@
       padding: 32px 24px 64px;
     }
 
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 32px;
-      align-items: baseline;
-      justify-content: space-between;
-    }
-    .brand {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 600;
-    }
     header nav {
       display: flex;
-      gap: 20px;
-      font-size: 0.93rem;
+      justify-content: flex-end;
+      gap: 24px;
     }
 
     .hero {
-      margin-top: 48px;
+      margin-top: 32px;
     }
     h1 {
       margin: 0;
-      max-width: 24em;
-      font-size: 2rem;
+      font-size: 40px;
       font-weight: 500;
-      line-height: 1.2;
+      line-height: 1.1;
     }
     .lede {
-      max-width: 68ch;
+      max-width: 60ch;
       margin: 16px 0 0;
-      color: var(--muted);
-      font-size: 1.0625rem;
+      color: var(--text-2);
+      font-size: 19px;
     }
 
     h2 {
       margin: 0;
-      font-size: 1.25rem;
+      font-size: 22px;
       font-weight: 500;
     }
     h3 {
-      margin: 0 0 8px;
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: var(--muted);
+      margin: 0;
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--text-2);
     }
     .intro {
-      max-width: 68ch;
+      max-width: 64ch;
       margin: 8px 0 0;
-      color: var(--muted);
-    }
-
-    .msg {
-      display: inline-block;
-      padding: 0 6px;
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      background: var(--code-bg);
-      font: 400 0.8rem/1.6 "IBM Plex Mono", monospace;
-      color: var(--text);
-      white-space: nowrap;
+      color: var(--text-2);
     }
 
     .story {
@@ -148,37 +126,37 @@
     }
     .ledger {
       list-style: none;
-      margin: 20px 0 0;
+      margin: 24px 0 0;
       padding: 0;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 12px;
+      border-top: 1px solid var(--rule-strong);
+      border-bottom: 1px solid var(--rule-strong);
     }
     .entry {
       display: grid;
-      grid-template-columns: 88px minmax(0, 1fr) minmax(0, 320px);
+      grid-template-columns: 96px minmax(0, 1fr) minmax(0, 300px);
       gap: 24px;
-      padding: 20px 24px;
+      padding: 20px 0;
     }
     .entry + .entry {
-      border-top: 1px solid var(--grid);
+      border-top: 1px solid var(--rule);
     }
     .when {
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
       gap: 4px;
-      font-size: 0.875rem;
-      color: var(--muted);
+      font: 400 14px/1.4 var(--mono);
+    }
+    .when .date {
+      color: var(--text-3);
+      font-size: 12px;
     }
     .said blockquote {
       margin: 0;
-      font-size: 1rem;
     }
     .recorded {
       margin: 8px 0 0;
-      color: var(--muted);
-      font-size: 0.9rem;
+      color: var(--text-2);
+      font: 400 14px/1.4 var(--mono);
     }
     .asks {
       display: flex;
@@ -192,37 +170,30 @@
       gap: 12px;
       width: 100%;
       padding: 8px 12px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--bg);
-      color: var(--text);
-      font: 400 0.875rem/1.4 "IBM Plex Sans", sans-serif;
+      border: 1px solid var(--rule-strong);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-2);
+      font: 400 14px/1.4 var(--sans);
       text-align: left;
       cursor: pointer;
-      transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-        background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 120ms ease-out, border-color 120ms ease-out;
     }
     button.ask:hover {
-      border-color: var(--muted);
+      background: var(--raised);
     }
     button.ask[aria-pressed="true"] {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-    .ask .q {
-      color: var(--muted);
-    }
-    .ask[aria-pressed="true"] .q {
+      border-color: var(--ink);
+      background: var(--ink-wash);
       color: var(--text);
     }
     .ask .a {
-      font: 500 1.125rem/1.2 "IBM Plex Mono", monospace;
+      color: var(--text);
+      font: 500 17px/1.2 var(--mono);
       font-variant-numeric: tabular-nums;
     }
-    .ask-note {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.8rem;
+    .ask[aria-pressed="true"] .a {
+      color: var(--ink);
     }
 
     .explore {
@@ -230,19 +201,18 @@
     }
     .layout {
       display: grid;
-      grid-template-columns: 200px minmax(0, 1fr);
-      gap: 32px;
-      margin-top: 20px;
-    }
-    .keys-note {
-      margin: 0 0 8px;
-      color: var(--muted);
-      font-size: 0.8rem;
+      grid-template-columns: 232px minmax(0, 1fr);
+      gap: 40px;
+      margin-top: 24px;
     }
     .keys {
       list-style: none;
-      margin: 0;
-      padding: 0;
+      margin: 8px 0 0;
+      padding: 8px 0 0;
+      border-top: 1px solid var(--rule-strong);
+    }
+    .keys li + li {
+      margin-top: 2px;
     }
     .keys button {
       all: unset;
@@ -254,26 +224,29 @@
       justify-content: space-between;
       gap: 8px;
       padding: 4px 8px;
-      border-radius: 8px;
+      border-radius: 6px;
       cursor: pointer;
-      font-size: 0.92rem;
+      font: 400 14px/1.4 var(--mono);
+      transition: background-color 120ms ease-out;
     }
     .keys button:hover {
-      background: var(--grid);
+      background: var(--raised);
     }
     .keys button[aria-pressed="true"] {
-      background: var(--accent-soft);
-      color: var(--text);
+      background: var(--ink-wash);
+      color: var(--ink);
       font-weight: 500;
     }
     .keys button:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--ink);
       outline-offset: -2px;
     }
     .keys .tag {
-      color: var(--muted);
-      font-size: 0.75rem;
-      font-weight: 400;
+      color: var(--text-3);
+      font: 400 12px var(--mono);
+    }
+    .keys button[aria-pressed="true"] .tag {
+      color: var(--ink);
     }
 
     .chart-head {
@@ -282,34 +255,31 @@
       justify-content: space-between;
       gap: 4px 16px;
       align-items: baseline;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--rule-strong);
     }
     .chart-head h3 {
-      margin: 0;
       color: var(--text);
-      font-size: 1rem;
+      font-size: 17px;
+      font-weight: 500;
     }
     .hint {
-      color: var(--muted);
-      font-size: 0.85rem;
       margin: 0;
+      color: var(--text-2);
+      font-size: 14px;
     }
     kbd {
       display: inline-block;
       min-width: 20px;
       padding: 0 4px;
-      border: 1px solid var(--line);
+      border: 1px solid var(--rule-strong);
       border-bottom-width: 2px;
       border-radius: 4px;
-      background: var(--surface);
-      font: 400 0.8rem/1.4 "IBM Plex Sans", sans-serif;
+      font: 400 12px/1.5 var(--mono);
       text-align: center;
     }
     figure {
-      margin: 8px 0 0;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px 12px 8px;
+      margin: 16px 0 0;
     }
     svg.plane {
       display: block;
@@ -319,66 +289,76 @@
       touch-action: manipulation;
     }
     svg.plane:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--ink);
       outline-offset: 4px;
     }
     .plane text {
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 11px;
-      fill: var(--muted);
+      font: 400 12px var(--mono);
+      fill: var(--text-3);
     }
-    .plane .seg text {
+    /* labels outside the bands sit on gridlines */
+    .plane > text {
+      paint-order: stroke;
+      stroke: var(--paper);
+      stroke-width: 4px;
+      stroke-linejoin: round;
+    }
+    .plane .seg text,
+    .plane .row-msg {
       fill: var(--text);
-      font-size: 12px;
     }
-    .plane .seg.on rect {
-      fill: var(--accent-soft);
-      stroke: var(--accent);
-      stroke-width: 1.5;
-    }
-    .plane .gridline {
-      stroke: var(--grid);
-    }
-    .plane .axis {
-      stroke: var(--line);
+    .plane .seg .struck {
+      fill: var(--text-2);
+      text-decoration: line-through;
     }
     .plane .seg rect {
-      stroke: var(--surface);
+      stroke: var(--paper);
       stroke-width: 1;
     }
+    .plane .seg.on rect {
+      fill: var(--ink-wash);
+      stroke: var(--ink);
+      stroke-width: 1.5;
+    }
+    .plane .seg.on text {
+      fill: var(--ink);
+    }
+    .plane .gridline {
+      stroke: var(--rule);
+    }
+    .plane .axis {
+      stroke: var(--rule-strong);
+    }
     .plane .cross {
-      stroke: var(--mark);
+      stroke: var(--text);
       stroke-width: 1;
       stroke-dasharray: 3 3;
       pointer-events: none;
     }
     .plane .dot {
-      fill: var(--mark);
-      stroke: var(--surface);
+      fill: var(--text);
+      stroke: var(--paper);
       stroke-width: 2;
       pointer-events: none;
     }
     .plane .now {
-      stroke: var(--accent);
+      stroke: var(--ink);
       stroke-width: 1;
     }
     .plane .now-label {
-      fill: var(--accent);
+      fill: var(--ink);
     }
     .plane .sent {
-      stroke: var(--mark);
+      stroke: var(--text);
       stroke-width: 2;
-    }
-    .plane .row-msg {
-      fill: var(--text);
     }
     figcaption {
       display: flex;
       flex-wrap: wrap;
       gap: 4px 24px;
-      margin: 8px 4px 4px;
-      color: var(--muted);
-      font-size: 0.85rem;
+      margin-top: 12px;
+      color: var(--text-2);
+      font-size: 14px;
     }
     figcaption span {
       display: flex;
@@ -390,167 +370,158 @@
       align-self: center;
     }
     figcaption line {
-      stroke: var(--mark);
+      stroke: var(--text);
       stroke-width: 2;
     }
     figcaption circle {
-      fill: var(--mark);
+      fill: var(--text);
+    }
+    figcaption .sample {
+      color: var(--text);
+      font: 400 12px var(--mono);
     }
 
     .answer {
-      margin-top: 24px;
+      margin-top: 40px;
       display: grid;
-      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-      gap: 24px;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 40px;
       align-items: start;
     }
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 20px;
+    .column {
       min-width: 0;
+    }
+    .column > h3 {
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--rule-strong);
     }
     .request {
       display: flex;
-      gap: 12px;
+      flex-direction: column;
+      gap: 8px;
       align-items: flex-start;
-      justify-content: space-between;
+      margin-top: 12px;
     }
     .request code {
-      overflow-wrap: anywhere;
+      font-size: 14px;
       line-height: 1.5;
+    }
+    .request code span {
+      white-space: nowrap;
     }
     .request .verb {
       font-weight: 500;
-      color: var(--accent);
+      color: var(--ink);
     }
     button.copy {
-      font: 500 0.82rem "IBM Plex Sans", sans-serif;
+      padding: 4px 8px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 6px;
+      background: transparent;
       color: var(--text);
-      background: var(--bg);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 4px 12px;
-      cursor: pointer;
+      font: 400 12px/1.5 var(--mono);
       white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 120ms ease-out;
     }
     button.copy:hover {
-      border-color: var(--muted);
+      background: var(--raised);
     }
     .value {
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 1.75rem;
-      font-weight: 500;
-      line-height: 1.2;
       margin: 16px 0 4px;
-      word-break: break-word;
+      color: var(--ink);
+      font: 500 28px/1.2 var(--mono);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
     }
     .value.long {
-      font: 400 1.05rem/1.5 "IBM Plex Sans", sans-serif;
+      font: 400 17px/1.5 var(--sans);
     }
     .value.none {
-      color: var(--muted);
-      font-size: 1.1rem;
-      font-weight: 400;
+      color: var(--text-2);
+      font: 400 17px/1.5 var(--sans);
     }
-    .answer .panel.stale #answer-text {
+    .stale #answer-text {
       opacity: 0.45;
     }
     .because {
-      color: var(--muted);
       margin: 0;
-      font-size: 0.92rem;
+      color: var(--text-2);
+      font-size: 14px;
     }
     .answer blockquote {
-      margin: 12px 0 0;
-      padding: 12px 16px;
-      background: var(--code-bg);
-      border-radius: 8px;
-      font-size: 0.93rem;
+      margin: 16px 0 0;
+      padding-left: 16px;
+      border-left: 2px solid var(--rule-strong);
     }
     blockquote footer {
-      color: var(--muted);
-      font-size: 0.8rem;
       margin-top: 4px;
+      color: var(--text-3);
+      font: 400 12px var(--mono);
     }
     details {
       margin-top: 16px;
     }
     summary {
+      color: var(--text-2);
+      font-size: 14px;
       cursor: pointer;
-      color: var(--muted);
-      font-size: 0.88rem;
     }
     pre {
       margin: 8px 0 0;
       padding: 12px;
-      background: var(--code-bg);
-      border-radius: 8px;
       overflow-x: auto;
-      font: 0.8rem/1.5 "IBM Plex Mono", monospace;
+      background: var(--raised);
+      border-radius: 6px;
+      font: 400 12px/1.5 var(--mono);
     }
 
     table {
       width: 100%;
+      margin-top: -1px;
       border-collapse: collapse;
-      font-size: 0.88rem;
+      font: 400 14px/1.4 var(--mono);
       font-variant-numeric: tabular-nums;
     }
     th {
+      padding: 12px 8px 8px 0;
+      border-bottom: 1px solid var(--rule);
+      color: var(--text-2);
+      font: 400 14px var(--sans);
       text-align: left;
-      font-weight: 500;
-      color: var(--muted);
-      padding: 0 8px 8px 0;
-      border-bottom: 1px solid var(--line);
     }
     td {
       padding: 8px 8px 8px 0;
-      border-bottom: 1px solid var(--grid);
-      vertical-align: top;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: baseline;
     }
-    td.mono {
+    td.nowrap {
       white-space: nowrap;
     }
-    tr.decides td {
-      background: var(--accent-soft);
-    }
-    tr.decides td:first-child {
-      border-radius: 4px 0 0 4px;
+    td:first-child,
+    th:first-child {
       padding-left: 8px;
     }
-    tr.decides td:last-child {
-      border-radius: 0 4px 4px 0;
+    tr.decides td {
+      background: var(--ink-wash);
+      color: var(--ink);
     }
     .status {
-      font-size: 0.8rem;
-      color: var(--muted);
+      color: var(--text-3);
+      font: 400 14px var(--sans);
     }
     tr.decides .status {
-      color: var(--text);
       font-weight: 500;
     }
 
     .error {
       margin-top: 24px;
-      padding: 16px 20px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--surface);
+      padding-top: 16px;
+      border-top: 1px solid var(--rule-strong);
     }
     .loading {
-      color: var(--muted);
-    }
-    .foot {
-      margin-top: 48px;
-      padding-top: 16px;
-      border-top: 1px solid var(--line);
-      color: var(--muted);
-      font-size: 0.86rem;
-      max-width: 80ch;
-    }
-    .foot p {
-      margin: 0 0 8px;
+      color: var(--text-3);
+      font-size: 14px;
     }
 
     @media (max-width: 860px) {
@@ -561,20 +532,23 @@
       .when {
         flex-direction: row;
         align-items: baseline;
-        gap: 8px;
+        gap: 12px;
       }
       .layout {
         grid-template-columns: minmax(0, 1fr);
-        gap: 20px;
+        gap: 24px;
       }
       .keys {
         display: flex;
         flex-wrap: wrap;
         gap: 4px;
       }
+      .keys li + li {
+        margin-top: 0;
+      }
       .keys button {
         width: auto;
-        border: 1px solid var(--line);
+        border: 1px solid var(--rule-strong);
       }
       .keys .tag {
         display: none;
@@ -588,16 +562,13 @@
         padding: 24px 16px 48px;
       }
       .hero {
-        margin-top: 32px;
+        margin-top: 40px;
       }
       h1 {
-        font-size: 1.625rem;
+        font-size: 32px;
       }
-      .entry {
-        padding: 16px;
-      }
-      .request {
-        flex-direction: column;
+      .lede {
+        font-size: 17px;
       }
     }
     </style>
@@ -605,7 +576,6 @@
   <body>
     <div class="wrap">
       <header>
-        <p class="brand">2TDB</p>
         <nav>
           <a
             href="https://github.com/adityakamath255/2TDB">Source on GitHub</a>
@@ -614,35 +584,26 @@
       </header>
 
       <div class="hero">
-        <h1>An agent's memory that keeps every version of a fact, and the
-          message behind it</h1>
-        <p class="lede">2TDB is a key-value store that records two times for
-          every fact: when it was true, and when the store learned it. Here a
-          support agent on Claude Haiku recorded one customer's 26 messages,
-          January to October 2026. A correction adds to the history instead
-          of overwriting it, so you can still ask what the store believed
-          before it.</p>
+        <h1>2TDB</h1>
+        <p class="lede">A bitemporal key-value store that keeps two times for
+          each fact: the moment it became true and the moment it was recorded.
+          Here a support agent on Claude Haiku filled it from one customer's 26
+          messages, January to October 2026.</p>
       </div>
 
       <section class="story" id="story" aria-labelledby="story-h" hidden>
         <h2 id="story-h">One fact through a correction</h2>
-        <p class="intro">Three messages mention how many seats the customer
-          has. Each answer on the right comes from the live API; select one to
-          see it on the chart below.</p>
+        <p class="intro">Three of the messages mention how many seats the
+          customer has. Select an answer to see it on the chart.</p>
         <ol class="ledger" id="ledger"></ol>
       </section>
 
       <section class="explore" aria-labelledby="explore-h">
         <h2 id="explore-h">Every fact</h2>
-        <p class="intro">Each row of the chart is what the store knew after a
-          message, newest at the top. Left to right is when each value was
-          true. Click any point to ask the API what the store said there.</p>
 
         <div class="layout">
           <section aria-labelledby="keys-h">
-            <h3 id="keys-h">Facts</h3>
-            <p class="keys-note">Corrected: a later message fixed a value.
-              Changed: the value moved on.</p>
+            <h3 id="keys-h">Keys</h3>
             <ul class="keys" id="keys">
               <li class="loading">Loading…</li>
             </ul>
@@ -651,9 +612,8 @@
           <section aria-labelledby="chart-h" id="main">
             <div class="chart-head">
               <h3 id="chart-h"><code id="key-name">…</code> over time</h3>
-              <p class="hint">Click to pick a point, then <kbd>←</kbd>
-                <kbd>→</kbd> move a week and <kbd>↑</kbd> <kbd>↓</kbd>
-                one message.</p>
+              <p class="hint">Click a point, then <kbd>←</kbd> <kbd>→</kbd>
+                move a week and <kbd>↑</kbd> <kbd>↓</kbd> one message</p>
             </div>
             <figure>
               <svg class="plane" id="plane" tabindex="0" role="img"
@@ -663,8 +623,7 @@
                   <svg width="6" height="14" aria-hidden="true">
                     <line x1="3" x2="3" y1="0" y2="14" />
                   </svg>
-                  When that row's message was sent: a value starting before it
-                  was back-dated, one starting after it was scheduled
+                  When the row's message was sent
                 </span>
                 <span>
                   <svg width="10" height="10" aria-hidden="true">
@@ -672,11 +631,15 @@
                   </svg>
                   The point you're asking about
                 </span>
+                <span>
+                  <span class="sample"><s>12</s> 11</span>
+                  A value a later message corrected
+                </span>
               </figcaption>
             </figure>
 
             <div class="answer">
-              <div class="panel" id="answer-panel" aria-live="polite">
+              <div class="column" id="answer-panel" aria-live="polite">
                 <h3>Answer from the API</h3>
                 <div class="request">
                   <code id="request"></code>
@@ -689,7 +652,7 @@
                   <pre id="json"></pre>
                 </details>
               </div>
-              <div class="panel">
+              <div class="column">
                 <h3>Everything recorded for <code id="history-key">…</code></h3>
                 <table>
                   <thead>
@@ -707,11 +670,6 @@
           </section>
         </div>
       </section>
-
-      <div class="foot">
-        <p>The page reads with a public key that can't commit. Event numbers count the store's commits; the agent committed once for each message with something to record, so 24 events came from 26 messages. Valid times follow the messages' dates. The events were all committed on 27 November 2026, when the demo was seeded, so the chart places its rows by the messages' dates instead.</p>
-        <p>The company is fictional, and its email address and phone numbers reach no one. The store runs on one small server, so the page may be slow to answer.</p>
-      </div>
     </div>
 
     <script>
@@ -722,8 +680,8 @@
       "2tdb_6a596f0e533c047d5e5828f6de4c398934073dd02a8c2f84ee7851a603b21f10";
     const X0 = Date.UTC(2026, 0, 1), X1 = Date.UTC(2027, 0, 1);
     const DAY = 86400000;
-    let W = 760, H = 340;
-    const L = 96, R = 12, T = 28, B = 30;
+    let W = 760, H = 360;
+    const L = 108, R = 12, T = 28, B = 40;
 
     const state = {
       histories: {},
@@ -763,12 +721,6 @@
     // a null value is a deletion
     const show = (v) =>
       v === null ? "deleted" : typeof v === "string" ? v : JSON.stringify(v);
-    const chip = (source) => {
-      const span = document.createElement("span");
-      span.className = "msg";
-      span.textContent = source;
-      return span;
-    };
     const html = (tag, attrs, ...children) => {
       const node = document.createElement(tag);
       for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
@@ -804,6 +756,14 @@
       return corrected;
     }
 
+    // the assertion a correction replaced: the latest earlier one for the
+    // same valid time
+    const replaced = (history, a) =>
+      history.findLast((b) =>
+        b.event_id < a.event_id &&
+        b.assertion.valid_from === a.assertion.valid_from
+      );
+
     const xOf = (ms) =>
       L + (Math.max(X0, Math.min(X1, ms)) - X0) / (X1 - X0) * (W - L - R);
     // rows of equal height, one per event that changed the key, so a band
@@ -833,8 +793,12 @@
       const history = state.histories[state.key];
 
       svg.append(
-        el("text", { x: L - 8, y: 14, "text-anchor": "end" }, "known after ↑"),
-        el("text", { x: W - R, y: 14, "text-anchor": "end" }, "true on →"),
+        el("text", { x: 0, y: 14 }, "what the store knew after ↑"),
+        el(
+          "text",
+          { x: W - R, y: H - 4, "text-anchor": "end" },
+          "when the value was true →",
+        ),
       );
       for (let m = 0; m <= 12; m++) {
         const x = xOf(Date.UTC(2026, m, 1));
@@ -868,6 +832,10 @@
           const label = show(seg.assertion.assertion.value);
           const on = selected && seg.from <= state.validAt &&
             state.validAt < seg.to;
+          const old = replaced(history, seg.assertion);
+          const before = old && old.assertion.value !== null
+            ? show(old.assertion.value)
+            : null;
           const g = el("g", { class: on ? "seg on" : "seg" });
           g.append(
             el("rect", {
@@ -884,11 +852,19 @@
               {},
               `${label}, valid from ${
                 fmtDate(seg.from)
-              }, recorded by event ${seg.assertion.event_id}`,
+              }, recorded by event ${seg.assertion.event_id}${
+                before ? `, correcting ${before}` : ""
+              }`,
             ),
           );
-          if (x2 - x1 > 8 * label.length + 12) {
-            g.append(el("text", { x: x1 + 6, y: y2 - 8 }, label));
+          const chars = label.length + (before ? before.length + 1 : 0);
+          if (x2 - x1 > 8 * chars + 12) {
+            const text = el("text", { x: x1 + 6, y: y2 - 8 });
+            if (before) {
+              text.append(el("tspan", { class: "struck" }, before), " ");
+            }
+            text.append(label);
+            g.append(text);
           }
           svg.append(g);
           drawn++;
@@ -945,8 +921,9 @@
         svg.append(
           el("text", {
             class: "now-label",
-            x: now,
-            y: H - 4,
+            // half the label's width, so late December stays inside
+            x: Math.min(now, W - R - 18),
+            y: T - 8,
             "text-anchor": "middle",
           }, "today"),
         );
@@ -967,23 +944,27 @@
       const corrected = corrections(history);
       $("history").replaceChildren(...history.map((a) => {
         const decides = a.event_id === decidingEvent;
+        // struck only once the selected point knows of the correction
+        const fixedBy = corrected.get(a.event_id);
+        const struck = fixedBy !== undefined && fixedBy <= state.event;
         const status = decides
           ? "answers your query"
           : a.event_id > state.event
           ? "not yet known at that point"
-          : corrected.has(a.event_id)
-          ? `corrected by event ${corrected.get(a.event_id)}`
+          : struck
+          ? `corrected by event ${fixedBy}`
           : "";
+        const value = show(a.assertion.value);
         const tr = html(
           "tr",
           decides ? { class: "decides" } : {},
-          html("td", { class: "mono" }, chip(a.source)),
+          html("td", { class: "nowrap" }, a.source),
           html(
             "td",
-            { class: "mono" },
+            { class: "nowrap" },
             fmtDate(Date.parse(a.assertion.valid_from)),
           ),
-          html("td", {}, show(a.assertion.value)),
+          html("td", {}, struck ? html("s", {}, value) : value),
           html("td", { class: "status" }, status),
         );
         tr.title = `event ${a.event_id}`;
@@ -1001,11 +982,12 @@
     async function query() {
       const verb = html("span", { class: "verb" }, "GET ");
       const path = decodeURIComponent(url("/blame", params())).replace(API, "");
+      // lines break only between parameters
       $("request").replaceChildren(
         verb,
         ...path.split(/(?=[?&])/).flatMap((
           part,
-        ) => [document.createElement("wbr"), part]),
+        ) => [document.createElement("wbr"), html("span", {}, part)]),
       );
       $("plane").setAttribute(
         "aria-label",
@@ -1050,8 +1032,7 @@
             { class: "because" },
             `True from ${
               fmtDate(Date.parse(a.assertion.valid_from))
-            }, recorded by event ${a.event_id} from `,
-            chip(a.source),
+            }, recorded by event ${a.event_id}`,
           )
           : html(
             "p",
@@ -1116,24 +1097,26 @@
       const from = (a) => fmtDay(Date.parse(a.assertion.valid_from));
       const mar = Date.UTC(2026, 2, 1), jun = Date.UTC(2026, 5, 1);
       const steps = [
-        [first, `Recorded seats = ${value(first)}, true from ${from(first)}.`, [
-          [mar, first.event_id, `${fmtDay(mar)}, as known after msg-04`],
-        ]],
+        [
+          first,
+          [`seats = ${value(first)} from ${from(first)}`],
+          [[mar, first.event_id, `${fmtDay(mar)}, known after msg-04`]],
+        ],
         [
           grew,
-          `Recorded seats = ${value(grew)}, true from ${from(grew)}. The ${
-            value(first)
-          } stays true before that date.`,
-          [[jun, grew.event_id, `${fmtDay(jun)}, as known after msg-11`]],
+          [`seats = ${value(grew)} from ${from(grew)}`],
+          [[jun, grew.event_id, `${fmtDay(jun)}, known after msg-11`]],
         ],
         [
           fixed,
-          `A correction: seats = ${value(fixed)} for the same date, ${
-            from(grew)
-          }. The ${value(grew)} isn't erased.`,
           [
-            [jun, state.lastEvent, `${fmtDay(jun)}, as known now`],
-            [jun, grew.event_id, `${fmtDay(jun)}, as known after msg-11`],
+            "seats = ",
+            html("s", {}, value(grew)),
+            ` ${value(fixed)} from ${from(grew)}`,
+          ],
+          [
+            [jun, state.lastEvent, `${fmtDay(jun)}, known now`],
+            [jun, grew.event_id, `${fmtDay(jun)}, before this correction`],
           ],
         ],
       ];
@@ -1168,30 +1151,24 @@
             });
           return b;
         });
-        if (a === fixed) {
-          buttons.push(
-            html(
-              "p",
-              { class: "ask-note" },
-              "Both answers stay available: the store keeps what it believed " +
-                "before the correction.",
-            ),
-          );
-        }
         return html(
           "li",
           { class: "entry" },
           html(
             "div",
             { class: "when" },
-            chip(a.source),
-            fmtDay(Date.parse(message.sent_at)),
+            html("span", {}, a.source),
+            html(
+              "span",
+              { class: "date" },
+              fmtDay(Date.parse(message.sent_at)),
+            ),
           ),
           html(
             "div",
             { class: "said" },
             html("blockquote", {}, `“${message.text}”`),
-            html("p", { class: "recorded" }, recorded),
+            html("p", { class: "recorded" }, ...recorded),
           ),
           html("div", { class: "asks" }, ...buttons),
         );
@@ -1202,7 +1179,7 @@
     // draws the chart at the size it's shown, so its text stays at 11-12px
     function fit() {
       W = Math.max(300, Math.round($("plane").getBoundingClientRect().width));
-      H = W < 560 ? 270 : 340;
+      H = W < 560 ? 280 : 360;
     }
     let resizing;
     addEventListener("resize", () => {
@@ -1290,11 +1267,7 @@
           "button",
           { type: "button" },
           key,
-          html(
-            "span",
-            { class: "tag" },
-            corrected ? "corrected" : history.length > 1 ? "changed" : "",
-          ),
+          html("span", { class: "tag" }, corrected ? "corrected" : ""),
         );
         b.dataset.key = key;
         b.addEventListener("click", () => select(key));
