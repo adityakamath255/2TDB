@@ -79,6 +79,18 @@ So a change ("moved to Pune in October") sets a later start and leaves the past 
 
 A snapshot fixes both axes: which events count (all of them, the first N, or those committed by a wall-clock time) and the valid time to read at. A key's value at a snapshot comes from the run, as those events left the timeline, that starts latest at or before the read time.
 
+## Why corrections are edits
+
+A simpler model only ever adds facts: each says "from this date, the key has this value", and a read takes the one with the latest start, or the latest recorded if two share a start. 2TDB worked this way until December 2026. A fact couldn't be withdrawn in that model, only covered by another, and covering one takes a copy that can go stale:
+
+1. A customer is on the free plan from 10 January and will move to enterprise on 1 October.
+2. The move slips to 15 October. To cover the enterprise fact at 1 October, the store records "free" there again, and enterprise at 15 October.
+3. The customer then says the first plan was a trial, not free. Recording "trial" at 10 January corrects January to September, but 1 to 14 October still reads "free", from the copy.
+
+Now step 2 moves the start of the enterprise run and copies nothing, so the correction in step 3 reaches every day up to 15 October. The evaluation's "stacked" cases test this.
+
+The cost is one kind of update: a correction marks the old run as withdrawn, where the simpler model only inserted rows. Allowing only inserts protected less than it seemed to: a role that can insert a fact under an old event's number can change what that event reads. The database instead ties every write to the event its own transaction appends, as described under Storage.
+
 ## API
 
 Reads take a snapshot as query parameters: `event` or `known_at` for the transaction axis (default: the latest event), and `valid_at` for the valid axis (default: the moment the snapshot stands for, which is the chosen event's commit time, the `known_at` time, or now for the latest event). Event 0 is the empty store before the first event, and reads at now by default. Timestamps must carry a UTC offset, and unknown parameters are rejected.
