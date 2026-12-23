@@ -1,8 +1,11 @@
 import json
 from pathlib import Path
 
+import anthropic
+import httpx2
 import pytest
 
+from evaluation.baseline import RETRIEVED, all_messages, rag
 from evaluation.corrections import CASES, read, record
 from evaluation.export import export
 from evaluation.run import (
@@ -51,23 +54,69 @@ def test_the_harness_scores_each_system_and_kind(new_client):
 
         return respond
 
-    def rag():
-        return (lambda m: Reply("", 0, 0, 0)), (
-            lambda q: Reply("unknown", 500, 10, 0)
+    def fixed(text):
+        return lambda: (
+            lambda m: Reply("", 0, 0, 0),
+            lambda q: Reply(text, 500, 10, 0),
         )
 
-    ingests, results = evaluate(2, new_client, memory_agent, rag)
+    baselines = {
+        "RAG baseline": fixed("unknown"),
+        "All-messages baseline": fixed("Pune"),
+    }
+    ingests, results = evaluate(2, new_client, memory_agent, baselines)
 
     assert seen[: len(MESSAGES) + 1] == [m.id for m in MESSAGES] + [
         QUESTIONS[0].id
     ]
-    assert len(results) == 2 * 2 * len(QUESTIONS)
+    assert len(results) == 2 * 3 * len(QUESTIONS)
     table = report(ingests, results)
     assert "| 2TDB agent | 16/16 | 0/16 | 0/16 | 16/48 |" in table
     assert "| RAG baseline | 0/16 | 0/16 | 0/16 | 0/48 |" in table
+    # one question about the past has the answer Pune
+    assert "| All-messages baseline | 0/16 | 2/16 | 0/16 | 2/48 |" in table
     # 1,000 input and 100 output tokens per call:
     # (1000 * 0.10 + 100 * 0.50) / 1e6
     assert "| 0.00015 | 0.0039 |" in table
+
+
+def test_the_baselines_give_the_model_the_closest_or_all_messages(embed):
+    prompts = []
+
+    def api(request):
+        prompts.append(json.loads(request.content)["messages"][0]["content"])
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-haiku-5-5",
+                "content": [{"type": "text", "text": "Pune"}],
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 500, "output_tokens": 10},
+            },
+        )
+
+    client = anthropic.Anthropic(
+        api_key="test",
+        http_client=httpx2.Client(transport=httpx2.MockTransport(api)),
+    )
+    question = QUESTIONS[0].message()
+    lines = [f"[{m.sent_at.isoformat()}] {m.text}" for m in MESSAGES]
+    given = []
+    for ingest, ask in (rag(client, embed), all_messages(client)):
+        for message in MESSAGES:
+            ingest(message)
+        assert ask(question) == Reply("Pune", 500, 10, 0)
+        assert question.text in prompts[-1]
+        given.append([line for line in lines if line in prompts[-1]])
+
+    closest, everything = given
+    assert len(closest) == RETRIEVED
+    assert everything == lines
+    assert "\n".join(lines) in prompts[-1]
 
 
 def test_the_demo_page_quotes_the_scenario_messages():

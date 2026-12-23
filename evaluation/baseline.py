@@ -1,12 +1,12 @@
-"""The baseline: plain RAG over the customer's raw messages.
+"""The baselines: the customer's raw messages in the prompt.
 
-It keeps every customer message with its sent time, and answers a question
-from the messages closest in meaning to it, with the same model and embedder
-as the agent.
+Both keep every customer message with its sent time and answer with the same
+model as the agent. Plain RAG gives it the messages closest in meaning to the
+question, found with the agent's embedder; the other gives it all of them.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import anthropic
 
@@ -14,6 +14,8 @@ from py2tdb.agent import MODEL, Message, Reply
 from py2tdb.store import Embed
 
 RETRIEVED = 5
+
+type Responder = Callable[[Message], Reply]
 
 SYSTEM_PROMPT = """\
 You answer support staff's questions about one customer, using only the
@@ -52,13 +54,12 @@ class Notes:
         )
 
 
-def answer(
-    client: anthropic.Anthropic, notes: Notes, question: Message
+def _answer(
+    client: anthropic.Anthropic,
+    messages: Sequence[Message],
+    question: Message,
 ) -> Reply:
-    found = "\n".join(
-        f"[{m.sent_at.isoformat()}] {m.text}"
-        for m in notes.search(question.text)
-    )
+    given = "\n".join(f"[{m.sent_at.isoformat()}] {m.text}" for m in messages)
     response = client.messages.create(
         model=MODEL,
         max_tokens=4096,
@@ -66,7 +67,7 @@ def answer(
         messages=[
             {
                 "role": "user",
-                "content": f"Customer messages:\n{found}\n\n"
+                "content": f"Customer messages:\n{given}\n\n"
                 f"Question, asked {question.sent_at.isoformat()}: "
                 f"{question.text}",
             }
@@ -81,3 +82,39 @@ def answer(
         response.usage.output_tokens,
         tool_calls=0,
     )
+
+
+def rag(
+    client: anthropic.Anthropic, embed: Embed
+) -> tuple[Responder, Responder]:
+    """Returns functions that take in a message, and answer a question from
+    the messages closest to it.
+    """
+    notes = Notes(embed)
+
+    def ingest(message: Message) -> Reply:
+        notes.add(message)
+        return Reply("", 0, 0, 0)
+
+    def ask(question: Message) -> Reply:
+        return _answer(client, notes.search(question.text), question)
+
+    return ingest, ask
+
+
+def all_messages(
+    client: anthropic.Anthropic,
+) -> tuple[Responder, Responder]:
+    """Returns functions that take in a message, and answer a question from
+    every message taken in so far.
+    """
+    messages: list[Message] = []
+
+    def ingest(message: Message) -> Reply:
+        messages.append(message)
+        return Reply("", 0, 0, 0)
+
+    def ask(question: Message) -> Reply:
+        return _answer(client, messages, question)
+
+    return ingest, ask

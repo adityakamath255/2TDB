@@ -3,8 +3,8 @@
     docker compose up -d db
     ANTHROPIC_API_KEY=... uv run python -m evaluation.run
 
-Each repeat feeds the scenario's messages to the 2TDB agent and to the
-baseline, then asks both every question. It then runs each correction case
+Each repeat feeds the scenario's messages to the 2TDB agent and to each
+baseline, then asks them every question. It then runs each correction case
 on the agent and reads the store. The agent works on a fresh tenant per run
 through the HTTP API, served in-process. Results go to
 evaluation/results/<time>.json.
@@ -16,7 +16,7 @@ import os
 import re
 import statistics
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -29,7 +29,7 @@ import psycopg
 from fastapi.testclient import TestClient
 from psycopg import sql
 
-from evaluation import baseline
+from evaluation.baseline import Responder, all_messages, rag
 from evaluation.corrections import CASES, read, record
 from evaluation.scenario import MESSAGES, QUESTIONS, Kind
 from py2tdb import agent, install
@@ -50,8 +50,6 @@ RESULTS = Path(__file__).parent / "results"
 
 # Claude Haiku 5.5, dollars per million tokens
 INPUT_PRICE, OUTPUT_PRICE = 0.10, 0.50
-
-type Responder = Callable[[Message], Reply]
 
 
 def _dollars(
@@ -186,18 +184,21 @@ def evaluate(
     repeats: int,
     new_client: Callable[[], httpx2.Client],
     memory_agent: Callable[[httpx2.Client], Responder],
-    rag: Callable[[], tuple[Responder, Responder]],
+    baselines: Mapping[str, Callable[[], tuple[Responder, Responder]]],
 ) -> tuple[list[Ingest], list[Result]]:
+    """Runs the agent and each baseline, afresh every repeat. A baseline
+    makes its ingest and ask functions, as run_system takes them.
+    """
     ingests, results = [], []
     for repeat in range(1, repeats + 1):
         respond = memory_agent(new_client())
         ingest, answers = run_system("2TDB agent", repeat, respond, respond)
         ingests.append(ingest)
         results += answers
-        notes, ask = rag()
-        ingest, answers = run_system("RAG baseline", repeat, notes, ask)
-        ingests.append(ingest)
-        results += answers
+        for name, baseline in baselines.items():
+            ingest, answers = run_system(name, repeat, *baseline())
+            ingests.append(ingest)
+            results += answers
     return ingests, results
 
 
@@ -323,20 +324,14 @@ def main() -> None:
     def memory_agent(client: httpx2.Client) -> Responder:
         return lambda message: agent.respond(graph, client, message)
 
-    def rag() -> tuple[Responder, Responder]:
-        notes = baseline.Notes(embed)
-
-        def ingest(message: Message) -> Reply:
-            notes.add(message)
-            return Reply("", 0, 0, 0)
-
-        return ingest, lambda question: baseline.answer(
-            claude, notes, question
-        )
+    baselines = {
+        "RAG baseline": lambda: rag(claude, embed),
+        "All-messages baseline": lambda: all_messages(claude),
+    }
 
     with _clients(embed) as new_client:
         ingests, results = evaluate(
-            args.repeats, new_client, memory_agent, rag
+            args.repeats, new_client, memory_agent, baselines
         )
         corrections = evaluate_corrections(
             args.repeats, new_client, memory_agent
