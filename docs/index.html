@@ -500,7 +500,7 @@
       border-bottom: 1px solid var(--rule);
       vertical-align: baseline;
     }
-    td.nowrap {
+    .nowrap {
       white-space: nowrap;
     }
     td:first-child,
@@ -942,12 +942,15 @@
         // struck only once the selected point knows of the withdrawal
         const struck = withdrawn_by !== null && withdrawn_by <= state.event;
         const status = decides
-          ? "answers your query"
+          ? ["answers your query"]
           : run.event > state.event
-          ? "not yet known at that point"
+          ? ["not yet known at that point"]
           : struck
-          ? `withdrawn by event ${withdrawn_by}`
-          : "";
+          ? [
+            "withdrawn by ",
+            html("span", { class: "nowrap" }, state.sources[withdrawn_by]),
+          ]
+          : [];
         const from = fmtDate(Date.parse(run.from)), value = show(run.value);
         const tr = html(
           "tr",
@@ -959,7 +962,7 @@
             struck ? html("s", {}, from) : from,
           ),
           html("td", {}, struck ? html("s", {}, value) : value),
-          html("td", { class: "status" }, status),
+          html("td", { class: "status" }, ...status),
         );
         tr.title = `event ${run.event}`;
         return tr;
