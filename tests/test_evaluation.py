@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from evaluation.corrections import CASES, read, record
+from evaluation.export import export
 from evaluation.run import (
     correct,
     evaluate,
@@ -79,6 +80,40 @@ def test_the_demo_page_quotes_the_scenario_messages():
         }
         for message in MESSAGES
     }
+
+
+def test_saved_timelines_give_each_key_after_every_event(new_client):
+    client = new_client()
+    january, march, may = (
+        f"2026-{m}-01T00:00:00Z" for m in ("01", "03", "05")
+    )
+    commits = [
+        [{"op": "set", "key": "plan", "from": january, "value": "free"}],
+        [{"op": "set", "key": "plan", "from": march, "value": "pro"}],
+        [{"op": "set", "key": "city", "from": january, "value": "Pune"}],
+        [{"op": "move", "key": "plan", "from": march, "to": may}],
+        [{"op": "remove", "key": "plan", "from": may}],
+        [{"op": "set", "key": "city", "from": march, "value": None}],
+    ]
+    for n, edits in enumerate(commits, 1):
+        client.post(
+            "/events", json={"source": f"msg-{n}", "edits": edits}
+        ).raise_for_status()
+
+    saved = export(client)
+
+    assert [e["source"] for e in saved["events"]] == [
+        f"msg-{n}" for n in range(1, 7)
+    ]
+    assert saved["keys"].keys() == {"plan", "city"}
+    for key, kept in saved["keys"].items():
+        runs = []
+        for event in range(1, 7):
+            runs = kept["timelines"].get(str(event), runs)
+            timeline = client.get(
+                "/timeline", params={"key": key, "event": event}
+            )
+            assert runs == timeline.json()["runs"]
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)

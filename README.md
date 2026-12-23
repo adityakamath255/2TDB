@@ -176,6 +176,12 @@ PY2TDB_API_KEY=... ANTHROPIC_API_KEY=... \
     uv run python -m evaluation.seed https://2tdb.duckdns.org
 ```
 
+After seeding, save the page's copy of the data. The public read-only key is enough, and `--check` compares the file with the API instead of writing it:
+
+```sh
+PY2TDB_API_KEY=... uv run python -m evaluation.export https://2tdb.duckdns.org
+```
+
 ## Tests
 
 ```sh
