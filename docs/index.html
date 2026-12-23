@@ -395,6 +395,11 @@
       padding-bottom: 8px;
       border-bottom: 1px solid var(--rule-strong);
     }
+    .missing {
+      margin: 12px 0 0;
+      color: var(--text-2);
+      font-size: 14px;
+    }
     .request {
       display: flex;
       flex-direction: column;
@@ -640,7 +645,8 @@
 
             <div class="answer">
               <div class="column" id="answer-panel" aria-live="polite">
-                <h3>Answer from the API</h3>
+                <h3 id="answer-from">Answer</h3>
+                <p class="missing" id="missing" hidden></p>
                 <div class="request">
                   <code id="request"></code>
                   <button class="copy" id="copy"
@@ -684,8 +690,10 @@
     const L = 108, R = 12, T = 28, B = 40;
 
     const state = {
-      histories: {},
+      keys: {},
+      sources: {},
       messages: {},
+      savedOn: 0,
       lastEvent: 0,
       key: null,
       event: 0,
@@ -696,11 +704,9 @@
     function url(path, params) {
       return `${API}${path}?${new URLSearchParams(params)}`;
     }
-    async function get(path, params = {}) {
-      const response = await fetch(url(path, params), {
-        headers: { Authorization: `Bearer ${KEY}` },
-      });
-      if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+    async function load(file) {
+      const response = await fetch(file);
+      if (!response.ok) throw new Error(`${file} answered ${response.status}`);
       return response.json();
     }
 
@@ -718,9 +724,9 @@
         timeZone: "UTC",
       });
     const iso = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
-    // a null value is a deletion
+    // a null value ends the key
     const show = (v) =>
-      v === null ? "deleted" : typeof v === "string" ? v : JSON.stringify(v);
+      v === null ? "no value" : typeof v === "string" ? v : JSON.stringify(v);
     const html = (tag, attrs, ...children) => {
       const node = document.createElement(tag);
       for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
@@ -728,56 +734,40 @@
       return node;
     };
 
-    // the store's rule, for drawing only: the assertion with the latest valid
-    // time not after t wins, and among equal valid times the latest event
-    function segments(history, event) {
-      const winners = new Map();
-      for (const a of history) {
-        if (a.event_id > event) continue;
-        winners.set(Date.parse(a.assertion.valid_from), a);
-      }
-      const starts = [...winners.keys()].sort((a, b) => a - b);
-      return starts.map((start, i) => ({
-        from: start,
-        to: starts[i + 1] ?? X1,
-        assertion: winners.get(start),
+    // the key's timeline after each event that changed it, oldest first; the
+    // events before the first one share an empty timeline
+    function rows(key) {
+      const saved = Object.entries(state.keys[key].timelines)
+        .map(([event, runs]) => ({ from: Number(event), runs }))
+        .sort((a, b) => a.from - b.from);
+      if (saved[0].from > 1) saved.unshift({ from: 1, runs: [] });
+      return saved.map((row, i) => ({
+        ...row,
+        to: i + 1 < saved.length ? saved[i + 1].from - 1 : state.lastEvent,
       }));
     }
+    const rowAt = (rows, event) =>
+      rows.findIndex((row) => row.from <= event && event <= row.to);
 
-    // a correction re-asserts the same valid time in a later event; returns
-    // each corrected assertion's event mapped to the event that corrected it
-    function corrections(history) {
-      const latest = new Map(), corrected = new Map();
-      for (const a of history) {
-        const at = a.assertion.valid_from;
-        if (latest.has(at)) corrected.set(latest.get(at), a.event_id);
-        latest.set(at, a.event_id);
-      }
-      return corrected;
+    // what /blame answers, from the saved timelines
+    function savedBlame({ key, event, valid_at }) {
+      const all = rows(key);
+      const run = all[rowAt(all, event)].runs.findLast((r) =>
+        Date.parse(r.from) <= Date.parse(valid_at)
+      );
+      return { snapshot: { event, valid_at }, key, run: run ?? null };
     }
 
-    // the assertion a correction replaced: the latest earlier one for the
-    // same valid time
-    const replaced = (history, a) =>
-      history.findLast((b) =>
-        b.event_id < a.event_id &&
-        b.assertion.valid_from === a.assertion.valid_from
-      );
+    // the run whose value this one replaced, at the same start
+    const replaced = (history, run) =>
+      history.find((entry) =>
+        entry.withdrawn_by === run.event && entry.run.from === run.from
+      )?.run;
 
     const xOf = (ms) =>
       L + (Math.max(X0, Math.min(X1, ms)) - X0) / (X1 - X0) * (W - L - R);
-    // rows of equal height, one per event that changed the key, so a band
-    // recorded by a single event stays as readable as a long one
-    function rows() {
-      const starts = [
-        ...new Set(state.histories[state.key].map((a) => a.event_id)),
-      ].sort((a, b) => a - b);
-      if (starts[0] > 1) starts.unshift(1);
-      return starts.map((from, i) => ({
-        from,
-        to: i + 1 < starts.length ? starts[i + 1] - 1 : state.lastEvent,
-      }));
-    }
+    // rows of equal height, so a band recorded by a single event stays as
+    // readable as a long one
     const rowHeight = (count) => (H - T - B) / count;
     const el = (name, attrs, text) => {
       const node = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -790,7 +780,7 @@
       const svg = $("plane");
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       svg.replaceChildren();
-      const history = state.histories[state.key];
+      const { history } = state.keys[state.key];
 
       svg.append(
         el("text", { x: 0, y: 14 }, "what the store knew after ↑"),
@@ -819,23 +809,26 @@
         }
       }
 
-      const bands = rows();
+      const bands = rows(state.key);
+      const at = rowAt(bands, state.event);
       const h = rowHeight(bands.length);
       bands.forEach((row, i) => {
         const y1 = T + (bands.length - 1 - i) * h, y2 = y1 + h;
         const mid = (y1 + y2) / 2;
-        const selected = row.from <= state.event && state.event <= row.to;
+        // an event can also leave a key without runs, but never its first
+        const before = i === 0 && row.runs.length === 0;
         let drawn = 0;
-        for (const seg of segments(history, row.from)) {
-          if (seg.assertion.assertion.value === null) continue;
-          const x1 = xOf(seg.from), x2 = xOf(seg.to);
-          const label = show(seg.assertion.assertion.value);
-          const on = selected && seg.from <= state.validAt &&
-            state.validAt < seg.to;
-          const old = replaced(history, seg.assertion);
-          const before = old && old.assertion.value !== null
-            ? show(old.assertion.value)
-            : null;
+        for (const [j, run] of row.runs.entries()) {
+          if (run.value === null) continue;
+          const from = Date.parse(run.from);
+          const to = j + 1 < row.runs.length
+            ? Date.parse(row.runs[j + 1].from)
+            : X1;
+          const x1 = xOf(from), x2 = xOf(to);
+          const label = show(run.value);
+          const on = i === at && from <= state.validAt && state.validAt < to;
+          const old = replaced(history, run);
+          const fixes = old && old.value !== null ? show(old.value) : null;
           const g = el("g", { class: on ? "seg on" : "seg" });
           g.append(
             el("rect", {
@@ -851,17 +844,17 @@
               "title",
               {},
               `${label}, valid from ${
-                fmtDate(seg.from)
-              }, recorded by event ${seg.assertion.event_id}${
-                before ? `, correcting ${before}` : ""
+                fmtDate(from)
+              }, recorded by event ${run.event}${
+                fixes ? `, correcting ${fixes}` : ""
               }`,
             ),
           );
-          const chars = label.length + (before ? before.length + 1 : 0);
+          const chars = label.length + (fixes ? fixes.length + 1 : 0);
           if (x2 - x1 > 8 * chars + 12) {
             const text = el("text", { x: x1 + 6, y: y2 - 8 });
-            if (before) {
-              text.append(el("tspan", { class: "struck" }, before), " ");
+            if (fixes) {
+              text.append(el("tspan", { class: "struck" }, fixes), " ");
             }
             text.append(label);
             g.append(text);
@@ -871,14 +864,18 @@
         }
         if (drawn === 0) {
           svg.append(
-            el("text", { x: L + 8, y: mid + 4 }, "nothing recorded yet"),
+            el(
+              "text",
+              { x: L + 8, y: mid + 4 },
+              before ? "nothing recorded yet" : "no value",
+            ),
           );
         }
         svg.append(
           el("line", { class: "axis", x1: L, x2: W - R, y1: y2, y2: y2 }),
         );
-        const starter = history.find((a) => a.event_id === row.from);
-        const message = starter && state.messages[starter.source];
+        const source = state.sources[row.from];
+        const message = !before && state.messages[source];
         if (message) {
           const sent = Date.parse(message.sent_at);
           svg.append(
@@ -890,7 +887,7 @@
                 y: mid - 2,
                 "text-anchor": "end",
               },
-              starter.source,
+              source,
             ),
             el(
               "text",
@@ -907,7 +904,7 @@
             el(
               "text",
               { x: L - 8, y: mid + 4, "text-anchor": "end" },
-              starter ? `event ${row.from}` : `before ${history[0].source}`,
+              before ? `before ${history[0].run.source}` : `event ${row.from}`,
             ),
           );
         }
@@ -930,44 +927,41 @@
       }
       svg.append(el("line", { class: "axis", x1: L, x2: L, y1: T, y2: H - B }));
 
-      const at = bands.findIndex((row) =>
-        row.from <= state.event && state.event <= row.to
-      );
       const cx = xOf(state.validAt), cy = T + (bands.length - 0.5 - at) * h;
       svg.append(el("line", { class: "cross", x1: cx, x2: cx, y1: T, y2: H - B }));
       svg.append(el("line", { class: "cross", x1: L, x2: W - R, y1: cy, y2: cy }));
       svg.append(el("circle", { class: "dot", cx, cy, r: 5 }));
     }
 
-    function drawHistory(decidingEvent) {
-      const history = state.histories[state.key];
-      const corrected = corrections(history);
-      $("history").replaceChildren(...history.map((a) => {
-        const decides = a.event_id === decidingEvent;
-        // struck only once the selected point knows of the correction
-        const fixedBy = corrected.get(a.event_id);
-        const struck = fixedBy !== undefined && fixedBy <= state.event;
+    function drawHistory(deciding) {
+      const { history } = state.keys[state.key];
+      $("history").replaceChildren(...history.map(({ run, withdrawn_by }) => {
+        // one event can record several runs, at different starts
+        const decides = run.event === deciding?.event &&
+          run.from === deciding.from;
+        // struck only once the selected point knows of the withdrawal
+        const struck = withdrawn_by !== null && withdrawn_by <= state.event;
         const status = decides
           ? "answers your query"
-          : a.event_id > state.event
+          : run.event > state.event
           ? "not yet known at that point"
           : struck
-          ? `corrected by event ${fixedBy}`
+          ? `withdrawn by event ${withdrawn_by}`
           : "";
-        const value = show(a.assertion.value);
+        const from = fmtDate(Date.parse(run.from)), value = show(run.value);
         const tr = html(
           "tr",
           decides ? { class: "decides" } : {},
-          html("td", { class: "nowrap" }, a.source),
+          html("td", { class: "nowrap" }, run.source),
           html(
             "td",
             { class: "nowrap" },
-            fmtDate(Date.parse(a.assertion.valid_from)),
+            struck ? html("s", {}, from) : from,
           ),
           html("td", {}, struck ? html("s", {}, value) : value),
           html("td", { class: "status" }, status),
         );
-        tr.title = `event ${a.event_id}`;
+        tr.title = `event ${run.event}`;
         return tr;
       }));
     }
@@ -977,6 +971,27 @@
       event: state.event,
       valid_at: iso(state.validAt),
     });
+
+    // returns the API's answer, or the saved one with why the API gave none
+    async function blame(query) {
+      let response;
+      try {
+        response = await fetch(url("/blame", query), {
+          headers: { Authorization: `Bearer ${KEY}` },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (response.ok) return { body: await response.json() };
+      } catch {
+        // blocked, down and too slow look the same from here
+        response = null;
+      }
+      return {
+        body: savedBlame(query),
+        missing: response
+          ? `The live API answered with an error (${response.status}).`
+          : "Your browser couldn't reach the live API.",
+      };
+    }
 
     let pending = 0;
     async function query() {
@@ -998,41 +1013,40 @@
       drawPlane();
       const ticket = ++pending;
       $("answer-panel").classList.add("stale");
-      let body;
-      try {
-        body = await get("/blame", params());
-      } catch (error) {
-        if (ticket !== pending) return;
-        $("answer-panel").classList.remove("stale");
-        $("json").textContent = "";
-        $("answer-text").innerHTML =
-          `<p class="because">The API didn't answer (${error.message}). The server at 2tdb.duckdns.org may be down; try again in a minute.</p>`;
-        return;
-      }
+      const { body, missing } = await blame(params());
       if (ticket !== pending) return;
       $("answer-panel").classList.remove("stale");
+      $("answer-from").textContent = missing
+        ? `Saved answer, ${fmtDate(state.savedOn)}`
+        : "Answer from the API";
+      $("missing").textContent = missing ?? "";
+      $("missing").hidden = !missing;
       $("json").textContent = JSON.stringify(body, null, 2);
-      const a = body.assertion;
+      const { run } = body;
       const out = $("answer-text");
       out.replaceChildren();
-      const text = a ? show(a.assertion.value) : "no value";
+      const value = run?.value ?? null, text = show(value);
       out.append(
         html(
           "p",
           {
-            class: !a ? "value none" : text.length > 24 ? "value long" : "value",
+            class: value === null
+              ? "value none"
+              : text.length > 24
+              ? "value long"
+              : "value",
           },
           text,
         ),
       );
       out.append(
-        a
+        run
           ? html(
             "p",
             { class: "because" },
             `True from ${
-              fmtDate(Date.parse(a.assertion.valid_from))
-            }, recorded by event ${a.event_id}`,
+              fmtDate(Date.parse(run.from))
+            }, recorded by event ${run.event}`,
           )
           : html(
             "p",
@@ -1042,7 +1056,7 @@
             }.`,
           ),
       );
-      const message = a && state.messages[a.source];
+      const message = run && state.messages[run.source];
       if (message) {
         out.append(
           html(
@@ -1052,12 +1066,12 @@
             html(
               "footer",
               {},
-              `${a.source}, sent ${fmtDate(Date.parse(message.sent_at))}`,
+              `${run.source}, sent ${fmtDate(Date.parse(message.sent_at))}`,
             ),
           ),
         );
       }
-      drawHistory(a?.event_id);
+      drawHistory(run);
     }
 
     function select(key) {
@@ -1086,26 +1100,25 @@
     // the story follows seats through msg-04, msg-11 and msg-12, and stays
     // hidden unless the seeded history has that shape
     function story() {
-      const history = state.histories.seats ?? [];
-      const by = (source) => history.find((a) => a.source === source);
+      const history = state.keys.seats?.history ?? [];
+      const by = (source) => history.find((e) => e.run.source === source)?.run;
       const [first, grew, fixed] = ["msg-04", "msg-11", "msg-12"].map(by);
-      if (
-        !first || !grew || !fixed ||
-        fixed.assertion.valid_from !== grew.assertion.valid_from
-      ) return;
-      const value = (a) => show(a.assertion.value);
-      const from = (a) => fmtDay(Date.parse(a.assertion.valid_from));
+      if (!first || !grew || !fixed || replaced(history, fixed) !== grew) {
+        return;
+      }
+      const value = (run) => show(run.value);
+      const from = (run) => fmtDay(Date.parse(run.from));
       const mar = Date.UTC(2026, 2, 1), jun = Date.UTC(2026, 5, 1);
       const steps = [
         [
           first,
           [`seats = ${value(first)} from ${from(first)}`],
-          [[mar, first.event_id, `${fmtDay(mar)}, known after msg-04`]],
+          [[mar, first.event, `${fmtDay(mar)}, known after msg-04`]],
         ],
         [
           grew,
           [`seats = ${value(grew)} from ${from(grew)}`],
-          [[jun, grew.event_id, `${fmtDay(jun)}, known after msg-11`]],
+          [[jun, grew.event, `${fmtDay(jun)}, known after msg-11`]],
         ],
         [
           fixed,
@@ -1116,19 +1129,23 @@
           ],
           [
             [jun, state.lastEvent, `${fmtDay(jun)}, known now`],
-            [jun, grew.event_id, `${fmtDay(jun)}, before this correction`],
+            [jun, grew.event, `${fmtDay(jun)}, before this correction`],
           ],
         ],
       ];
-      $("ledger").replaceChildren(...steps.map(([a, recorded, asks]) => {
-        const message = state.messages[a.source];
+      $("ledger").replaceChildren(...steps.map(([run, recorded, asks]) => {
+        const message = state.messages[run.source];
         const buttons = asks.map(([validAt, event, label]) => {
-          const answer = html("span", { class: "a" }, "…");
+          const { run: answer } = savedBlame({
+            key: "seats",
+            event,
+            valid_at: iso(validAt),
+          });
           const b = html(
             "button",
             { type: "button", class: "ask", "aria-pressed": "false" },
             html("span", { class: "q" }, `Seats on ${label}`),
-            answer,
+            html("span", { class: "a" }, show(answer?.value ?? null)),
           );
           b.addEventListener("click", () => {
             state.event = event;
@@ -1141,14 +1158,6 @@
               block: "start",
             });
           });
-          get("/value", { key: "seats", event, valid_at: iso(validAt) })
-            .then((body) => {
-              answer.textContent = show(body.value);
-            })
-            .catch(() => {
-              answer.textContent = "?";
-              answer.title = "the API didn't answer";
-            });
           return b;
         });
         return html(
@@ -1157,7 +1166,7 @@
           html(
             "div",
             { class: "when" },
-            html("span", {}, a.source),
+            html("span", {}, run.source),
             html(
               "span",
               { class: "date" },
@@ -1200,7 +1209,7 @@
       const p = point.matrixTransform(svg.getScreenCTM().inverse());
       if (p.x < L) return;
       const validAt = X0 + (p.x - L) / (W - L - R) * (X1 - X0);
-      const bands = rows();
+      const bands = rows(state.key);
       const i = bands.length - 1 - Math.floor((p.y - T) / rowHeight(bands.length));
       const row = bands[Math.max(0, Math.min(bands.length - 1, i))];
       const event = row.from <= state.event && state.event <= row.to
@@ -1236,33 +1245,28 @@
 
     async function start() {
       try {
-        const [keys, messages] = await Promise.all([
-          get("/keys"),
-          fetch("messages.json").then((r) => {
-            if (!r.ok) throw new Error(`messages.json answered ${r.status}`);
-            return r.json();
-          }),
+        const [saved, messages] = await Promise.all([
+          load("saved.json"),
+          load("messages.json"),
         ]);
-        state.messages = messages;
-        const histories = await Promise.all(
-          keys.map((key) => get("/history", { key })),
+        state.keys = saved.keys;
+        state.sources = Object.fromEntries(
+          saved.events.map((event) => [event.id, event.source]),
         );
-        keys.forEach((key, i) => {
-          state.histories[key] = histories[i];
-        });
+        state.messages = messages;
+        state.savedOn = Date.parse(saved.saved_on);
+        state.lastEvent = saved.events.length;
       } catch (error) {
         $("main").innerHTML =
-          `<div class="error">The demo data didn't load (${error.message}). The API server at 2tdb.duckdns.org may be down or restarting; the <a href="https://github.com/adityakamath255/2TDB">source and README</a> describe what this page shows.</div>`;
+          `<div class="error">The demo data didn't load (${error.message}). The <a href="https://github.com/adityakamath255/2TDB">source and README</a> describe what this page shows.</div>`;
         $("keys").replaceChildren();
         return;
       }
-      state.lastEvent = Math.max(
-        ...Object.values(state.histories).flat().map((a) => a.event_id),
-      );
-      const keys = Object.keys(state.histories);
+      const keys = Object.keys(state.keys);
       $("keys").replaceChildren(...keys.map((key) => {
-        const history = state.histories[key];
-        const corrected = corrections(history).size > 0;
+        const corrected = state.keys[key].history.some((entry) =>
+          entry.withdrawn_by !== null
+        );
         const b = html(
           "button",
           { type: "button" },

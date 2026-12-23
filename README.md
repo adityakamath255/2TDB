@@ -6,7 +6,7 @@ The earlier Rust library, an embedded store on SQLite, is on the [`rust`](https:
 
 ## Demo
 
-The demo page at https://adityakamath255.github.io/2TDB/ charts each of one customer's facts over valid time and recording events, and queries the live API at the point you pick. The agent recorded them from the evaluation's 26 messages as 24 events, including corrections, back-dated moves and scheduled changes. The customer and its contact details are invented.
+The demo page at https://adityakamath255.github.io/2TDB/ charts each of one customer's facts over valid time and recording events, and queries the live API at the point you pick. If the browser can't get an answer from the API, the page shows a saved one and says so. The agent recorded the facts from the evaluation's 26 messages as 24 events, including corrections, back-dated moves and scheduled changes. The customer and its contact details are invented.
 
 The API runs at https://2tdb.duckdns.org. To call it yourself, open https://2tdb.duckdns.org/docs, choose Authorize and paste the key below, or use curl. The key is public on purpose. It reads only the demo tenant and can't commit.
 
@@ -165,7 +165,7 @@ PY2TDB_APP_PASSWORD=...
 PY2TDB_CORS_ORIGIN=https://adityakamath255.github.io
 ```
 
-`PY2TDB_CORS_ORIGIN` lets the demo page, which GitHub Pages serves from `docs/` on `main`, call the API from a browser. The page quotes each fact's source message from `docs/messages.json`, a copy of the scenario's messages that a test keeps equal to them.
+`PY2TDB_CORS_ORIGIN` lets the demo page, which GitHub Pages serves from `docs/` on `main`, call the API from a browser. The page quotes each fact's source message from `docs/messages.json`, a copy of the scenario's messages that a test keeps equal to them. The chart, the history table and the saved answers come from `docs/saved.json`, which `evaluation.export` writes.
 
 Then `docker compose up -d --build` starts it, and `git pull` with the same command updates it. The firewall opens ports 80 and 443; Postgres listens only on the VM itself. Building the image on the VM took over 10 minutes, and 22 minutes when the dependencies had changed; it peaked at 642 MB of memory. While running, the three containers leave about 290 MB free, with 150 MB in swap.
 
