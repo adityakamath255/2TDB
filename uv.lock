@@ -8,11 +8,6 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
-    { name = "httpx2" },
-    { name = "langchain" },
-    { name = "langchain-anthropic" },
-    { name = "langchain-core" },
-    { name = "langgraph" },
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg-pool" },
     { name = "pydantic" },
@@ -20,13 +15,20 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+agent = [
+    { name = "httpx2" },
+    { name = "langchain" },
+    { name = "langchain-anthropic" },
+    { name = "langchain-core" },
+    { name = "langgraph" },
+]
 search = [
     { name = "fastembed" },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "2tdb", extra = ["search"] },
+    { name = "2tdb", extra = ["agent", "search"] },
     { name = "anthropic" },
     { name = "pyright" },
     { name = "pytest" },
@@ -37,21 +39,21 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.165.0" },
     { name = "fastembed", marker = "extra == 'search'", specifier = ">=0.9.1" },
-    { name = "httpx2", specifier = ">=2.16.2" },
-    { name = "langchain", specifier = ">=1.5.2" },
-    { name = "langchain-anthropic", specifier = ">=1.7.13" },
-    { name = "langchain-core", specifier = ">=1.8.5" },
-    { name = "langgraph", specifier = ">=1.2.24" },
+    { name = "httpx2", marker = "extra == 'agent'", specifier = ">=2.16.2" },
+    { name = "langchain", marker = "extra == 'agent'", specifier = ">=1.5.2" },
+    { name = "langchain-anthropic", marker = "extra == 'agent'", specifier = ">=1.7.13" },
+    { name = "langchain-core", marker = "extra == 'agent'", specifier = ">=1.8.5" },
+    { name = "langgraph", marker = "extra == 'agent'", specifier = ">=1.2.24" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "psycopg-pool", specifier = ">=3.3.3" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]
-provides-extras = ["search"]
+provides-extras = ["agent", "search"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "2tdb", extras = ["search"] },
+    { name = "2tdb", extras = ["agent", "search"] },
     { name = "anthropic", specifier = ">=2.14.0" },
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2.0" },
