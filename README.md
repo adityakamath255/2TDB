@@ -6,7 +6,7 @@ The earlier Rust library, an embedded store on SQLite, is on the [`rust`](https:
 
 ## Demo
 
-The demo page at https://adityakamath255.github.io/2TDB/ charts each of one customer's facts over valid time and recording events, and queries the live API at the point you pick. If the browser can't get an answer from the API, the page shows a saved one and says so. The agent recorded the facts from the evaluation's 26 messages as 24 events, including corrections, back-dated moves and scheduled changes. The customer and its contact details are invented.
+The demo page at https://adityakamath255.github.io/2TDB/ charts each of one customer's facts over valid time and recording events, and queries the live API at the point you pick. If the browser can't get an answer from the API, the page shows a saved one and says so. The agent recorded the facts from the evaluation's 26 messages as 24 events, including corrections, back-dated moves and scheduled changes. It recorded two of the eight corrections, to the email address and the phone number, as changes from the day the customer sent them, so the wrong value still reads for the days before. The customer and its contact details are invented.
 
 The API runs at https://2tdb.duckdns.org. To call it yourself, open https://2tdb.duckdns.org/docs, choose Authorize and paste the key below, or use curl. The key is public on purpose. It reads only the demo tenant and can't commit.
 
@@ -17,7 +17,7 @@ curl -H "Authorization: Bearer $KEY" "https://2tdb.duckdns.org/history?key=email
 curl -H "Authorization: Bearer $KEY" "https://2tdb.duckdns.org/value?key=city&valid_at=2026-03-01T00:00:00Z"
 ```
 
-Valid times follow the messages' dates; commit times are when the seed ran, on 27 November 2026.
+Valid times follow the messages' dates; commit times are when the seed ran, on 30 December 2026.
 
 ## Usage
 

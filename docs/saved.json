@@ -1,0 +1,872 @@
+{
+  "saved_on": "2026-12-30",
+  "events": [
+    {
+      "id": 1,
+      "committed_at": "2026-12-30T05:41:40.532945Z",
+      "source": "msg-01"
+    },
+    {
+      "id": 2,
+      "committed_at": "2026-12-30T05:41:46.753968Z",
+      "source": "msg-02"
+    },
+    {
+      "id": 3,
+      "committed_at": "2026-12-30T05:41:51.407236Z",
+      "source": "msg-03"
+    },
+    {
+      "id": 4,
+      "committed_at": "2026-12-30T05:41:57.223705Z",
+      "source": "msg-04"
+    },
+    {
+      "id": 5,
+      "committed_at": "2026-12-30T05:42:01.618634Z",
+      "source": "msg-05"
+    },
+    {
+      "id": 6,
+      "committed_at": "2026-12-30T05:42:05.772832Z",
+      "source": "msg-06"
+    },
+    {
+      "id": 7,
+      "committed_at": "2026-12-30T05:42:09.902091Z",
+      "source": "msg-07"
+    },
+    {
+      "id": 8,
+      "committed_at": "2026-12-30T05:42:14.879550Z",
+      "source": "msg-08"
+    },
+    {
+      "id": 9,
+      "committed_at": "2026-12-30T05:42:19.653294Z",
+      "source": "msg-09"
+    },
+    {
+      "id": 10,
+      "committed_at": "2026-12-30T05:42:25.171030Z",
+      "source": "msg-10"
+    },
+    {
+      "id": 11,
+      "committed_at": "2026-12-30T05:42:30.098188Z",
+      "source": "msg-11"
+    },
+    {
+      "id": 12,
+      "committed_at": "2026-12-30T05:42:35.593935Z",
+      "source": "msg-12"
+    },
+    {
+      "id": 13,
+      "committed_at": "2026-12-30T05:42:40.117068Z",
+      "source": "msg-13"
+    },
+    {
+      "id": 14,
+      "committed_at": "2026-12-30T05:42:46.891860Z",
+      "source": "msg-15"
+    },
+    {
+      "id": 15,
+      "committed_at": "2026-12-30T05:42:51.405509Z",
+      "source": "msg-16"
+    },
+    {
+      "id": 16,
+      "committed_at": "2026-12-30T05:42:55.684873Z",
+      "source": "msg-17"
+    },
+    {
+      "id": 17,
+      "committed_at": "2026-12-30T05:43:00.220219Z",
+      "source": "msg-18"
+    },
+    {
+      "id": 18,
+      "committed_at": "2026-12-30T05:43:04.649696Z",
+      "source": "msg-19"
+    },
+    {
+      "id": 19,
+      "committed_at": "2026-12-30T05:43:09.136722Z",
+      "source": "msg-20"
+    },
+    {
+      "id": 20,
+      "committed_at": "2026-12-30T05:43:13.596121Z",
+      "source": "msg-21"
+    },
+    {
+      "id": 21,
+      "committed_at": "2026-12-30T05:43:18.988512Z",
+      "source": "msg-22"
+    },
+    {
+      "id": 22,
+      "committed_at": "2026-12-30T05:43:23.462769Z",
+      "source": "msg-23"
+    },
+    {
+      "id": 23,
+      "committed_at": "2026-12-30T05:43:27.987518Z",
+      "source": "msg-24"
+    },
+    {
+      "id": 24,
+      "committed_at": "2026-12-30T05:43:32.152938Z",
+      "source": "msg-25"
+    }
+  ],
+  "keys": {
+    "billing_cycle": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-02-03T00:00:00Z",
+            "value": "monthly",
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-06-01T00:00:00Z",
+            "value": "annual",
+            "event": 13,
+            "committed_at": "2026-12-30T05:42:40.117068Z",
+            "source": "msg-13"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "4": [
+          {
+            "from": "2026-02-03T00:00:00Z",
+            "value": "monthly",
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          }
+        ],
+        "13": [
+          {
+            "from": "2026-02-03T00:00:00Z",
+            "value": "monthly",
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          },
+          {
+            "from": "2026-06-01T00:00:00Z",
+            "value": "annual",
+            "event": 13,
+            "committed_at": "2026-12-30T05:42:40.117068Z",
+            "source": "msg-13"
+          }
+        ]
+      }
+    },
+    "city": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "Mumbai",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-03-31T00:00:00Z",
+            "value": "Pune",
+            "event": 10,
+            "committed_at": "2026-12-30T05:42:25.171030Z",
+            "source": "msg-10"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-10-06T00:00:00Z",
+            "value": "Bengaluru",
+            "event": 23,
+            "committed_at": "2026-12-30T05:43:27.987518Z",
+            "source": "msg-24"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "1": [
+          {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "Mumbai",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          }
+        ],
+        "10": [
+          {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "Mumbai",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          },
+          {
+            "from": "2026-03-31T00:00:00Z",
+            "value": "Pune",
+            "event": 10,
+            "committed_at": "2026-12-30T05:42:25.171030Z",
+            "source": "msg-10"
+          }
+        ],
+        "23": [
+          {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "Mumbai",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          },
+          {
+            "from": "2026-03-31T00:00:00Z",
+            "value": "Pune",
+            "event": 10,
+            "committed_at": "2026-12-30T05:42:25.171030Z",
+            "source": "msg-10"
+          },
+          {
+            "from": "2026-10-06T00:00:00Z",
+            "value": "Bengaluru",
+            "event": 23,
+            "committed_at": "2026-12-30T05:43:27.987518Z",
+            "source": "msg-24"
+          }
+        ]
+      }
+    },
+    "company": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "Halliard & Pike",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          },
+          "withdrawn_by": 6
+        },
+        {
+          "run": {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "Halyard & Pike",
+            "event": 6,
+            "committed_at": "2026-12-30T05:42:05.772832Z",
+            "source": "msg-06"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "1": [
+          {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "Halliard & Pike",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          }
+        ],
+        "6": [
+          {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "Halyard & Pike",
+            "event": 6,
+            "committed_at": "2026-12-30T05:42:05.772832Z",
+            "source": "msg-06"
+          }
+        ]
+      }
+    },
+    "contact_channel": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-01-12T00:00:00Z",
+            "value": "email",
+            "event": 2,
+            "committed_at": "2026-12-30T05:41:46.753968Z",
+            "source": "msg-02"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-06-10T00:00:00Z",
+            "value": "WhatsApp",
+            "event": 15,
+            "committed_at": "2026-12-30T05:42:51.405509Z",
+            "source": "msg-16"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "2": [
+          {
+            "from": "2026-01-12T00:00:00Z",
+            "value": "email",
+            "event": 2,
+            "committed_at": "2026-12-30T05:41:46.753968Z",
+            "source": "msg-02"
+          }
+        ],
+        "15": [
+          {
+            "from": "2026-01-12T00:00:00Z",
+            "value": "email",
+            "event": 2,
+            "committed_at": "2026-12-30T05:41:46.753968Z",
+            "source": "msg-02"
+          },
+          {
+            "from": "2026-06-10T00:00:00Z",
+            "value": "WhatsApp",
+            "event": 15,
+            "committed_at": "2026-12-30T05:42:51.405509Z",
+            "source": "msg-16"
+          }
+        ]
+      }
+    },
+    "contract_signed": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-03-05T00:00:00Z",
+            "value": false,
+            "event": 8,
+            "committed_at": "2026-12-30T05:42:14.879550Z",
+            "source": "msg-08"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-06-25T00:00:00Z",
+            "value": true,
+            "event": 16,
+            "committed_at": "2026-12-30T05:42:55.684873Z",
+            "source": "msg-17"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "8": [
+          {
+            "from": "2026-03-05T00:00:00Z",
+            "value": false,
+            "event": 8,
+            "committed_at": "2026-12-30T05:42:14.879550Z",
+            "source": "msg-08"
+          }
+        ],
+        "16": [
+          {
+            "from": "2026-03-05T00:00:00Z",
+            "value": false,
+            "event": 8,
+            "committed_at": "2026-12-30T05:42:14.879550Z",
+            "source": "msg-08"
+          },
+          {
+            "from": "2026-06-25T00:00:00Z",
+            "value": true,
+            "event": 16,
+            "committed_at": "2026-12-30T05:42:55.684873Z",
+            "source": "msg-17"
+          }
+        ]
+      }
+    },
+    "discount_percent": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-05-22T00:00:00Z",
+            "value": 10.0,
+            "event": 14,
+            "committed_at": "2026-12-30T05:42:46.891860Z",
+            "source": "msg-15"
+          },
+          "withdrawn_by": 17
+        },
+        {
+          "run": {
+            "from": "2026-05-22T00:00:00Z",
+            "value": 15.0,
+            "event": 17,
+            "committed_at": "2026-12-30T05:43:00.220219Z",
+            "source": "msg-18"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "14": [
+          {
+            "from": "2026-05-22T00:00:00Z",
+            "value": 10.0,
+            "event": 14,
+            "committed_at": "2026-12-30T05:42:46.891860Z",
+            "source": "msg-15"
+          }
+        ],
+        "17": [
+          {
+            "from": "2026-05-22T00:00:00Z",
+            "value": 15.0,
+            "event": 17,
+            "committed_at": "2026-12-30T05:43:00.220219Z",
+            "source": "msg-18"
+          }
+        ]
+      }
+    },
+    "email": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-01-12T00:00:00Z",
+            "value": "opps@halyardpike.example",
+            "event": 2,
+            "committed_at": "2026-12-30T05:41:46.753968Z",
+            "source": "msg-02"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-01-13T00:00:00Z",
+            "value": "ops@halyardpike.example",
+            "event": 3,
+            "committed_at": "2026-12-30T05:41:51.407236Z",
+            "source": "msg-03"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "2": [
+          {
+            "from": "2026-01-12T00:00:00Z",
+            "value": "opps@halyardpike.example",
+            "event": 2,
+            "committed_at": "2026-12-30T05:41:46.753968Z",
+            "source": "msg-02"
+          }
+        ],
+        "3": [
+          {
+            "from": "2026-01-12T00:00:00Z",
+            "value": "opps@halyardpike.example",
+            "event": 2,
+            "committed_at": "2026-12-30T05:41:46.753968Z",
+            "source": "msg-02"
+          },
+          {
+            "from": "2026-01-13T00:00:00Z",
+            "value": "ops@halyardpike.example",
+            "event": 3,
+            "committed_at": "2026-12-30T05:41:51.407236Z",
+            "source": "msg-03"
+          }
+        ]
+      }
+    },
+    "invoice_delivery": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-09-30T00:00:00Z",
+            "value": "email (PDF)",
+            "event": 21,
+            "committed_at": "2026-12-30T05:43:18.988512Z",
+            "source": "msg-22"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "21": [
+          {
+            "from": "2026-09-30T00:00:00Z",
+            "value": "email (PDF)",
+            "event": 21,
+            "committed_at": "2026-12-30T05:43:18.988512Z",
+            "source": "msg-22"
+          }
+        ]
+      }
+    },
+    "payment_method": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-08-01T00:00:00Z",
+            "value": "card",
+            "event": 18,
+            "committed_at": "2026-12-30T05:43:04.649696Z",
+            "source": "msg-19"
+          },
+          "withdrawn_by": 19
+        },
+        {
+          "run": {
+            "from": "2026-08-01T00:00:00Z",
+            "value": "UPI",
+            "event": 19,
+            "committed_at": "2026-12-30T05:43:09.136722Z",
+            "source": "msg-20"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "18": [
+          {
+            "from": "2026-08-01T00:00:00Z",
+            "value": "card",
+            "event": 18,
+            "committed_at": "2026-12-30T05:43:04.649696Z",
+            "source": "msg-19"
+          }
+        ],
+        "19": [
+          {
+            "from": "2026-08-01T00:00:00Z",
+            "value": "UPI",
+            "event": 19,
+            "committed_at": "2026-12-30T05:43:09.136722Z",
+            "source": "msg-20"
+          }
+        ]
+      }
+    },
+    "phone": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-10-12T04:45:00Z",
+            "value": "+91 05550 12345",
+            "event": 22,
+            "committed_at": "2026-12-30T05:43:23.462769Z",
+            "source": "msg-23"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-10-25T00:00:00Z",
+            "value": "+91 05550 54321",
+            "event": 24,
+            "committed_at": "2026-12-30T05:43:32.152938Z",
+            "source": "msg-25"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "22": [
+          {
+            "from": "2026-10-12T04:45:00Z",
+            "value": "+91 05550 12345",
+            "event": 22,
+            "committed_at": "2026-12-30T05:43:23.462769Z",
+            "source": "msg-23"
+          }
+        ],
+        "24": [
+          {
+            "from": "2026-10-12T04:45:00Z",
+            "value": "+91 05550 12345",
+            "event": 22,
+            "committed_at": "2026-12-30T05:43:23.462769Z",
+            "source": "msg-23"
+          },
+          {
+            "from": "2026-10-25T00:00:00Z",
+            "value": "+91 05550 54321",
+            "event": 24,
+            "committed_at": "2026-12-30T05:43:32.152938Z",
+            "source": "msg-25"
+          }
+        ]
+      }
+    },
+    "plan": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "free",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-02-03T00:00:00Z",
+            "value": "pro",
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-10-01T00:00:00Z",
+            "value": "enterprise",
+            "event": 20,
+            "committed_at": "2026-12-30T05:43:13.596121Z",
+            "source": "msg-21"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "1": [
+          {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "free",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          }
+        ],
+        "4": [
+          {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "free",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          },
+          {
+            "from": "2026-02-03T00:00:00Z",
+            "value": "pro",
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          }
+        ],
+        "20": [
+          {
+            "from": "2026-01-10T00:00:00Z",
+            "value": "free",
+            "event": 1,
+            "committed_at": "2026-12-30T05:41:40.532945Z",
+            "source": "msg-01"
+          },
+          {
+            "from": "2026-02-03T00:00:00Z",
+            "value": "pro",
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          },
+          {
+            "from": "2026-10-01T00:00:00Z",
+            "value": "enterprise",
+            "event": 20,
+            "committed_at": "2026-12-30T05:43:13.596121Z",
+            "source": "msg-21"
+          }
+        ]
+      }
+    },
+    "renewal_date": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-03-05T00:00:00Z",
+            "value": "2027-03-01",
+            "event": 8,
+            "committed_at": "2026-12-30T05:42:14.879550Z",
+            "source": "msg-08"
+          },
+          "withdrawn_by": 9
+        },
+        {
+          "run": {
+            "from": "2026-03-05T00:00:00Z",
+            "value": "2027-04-01",
+            "event": 9,
+            "committed_at": "2026-12-30T05:42:19.653294Z",
+            "source": "msg-09"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "8": [
+          {
+            "from": "2026-03-05T00:00:00Z",
+            "value": "2027-03-01",
+            "event": 8,
+            "committed_at": "2026-12-30T05:42:14.879550Z",
+            "source": "msg-08"
+          }
+        ],
+        "9": [
+          {
+            "from": "2026-03-05T00:00:00Z",
+            "value": "2027-04-01",
+            "event": 9,
+            "committed_at": "2026-12-30T05:42:19.653294Z",
+            "source": "msg-09"
+          }
+        ]
+      }
+    },
+    "role": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-02-20T00:00:00Z",
+            "value": "Operations Manager",
+            "event": 5,
+            "committed_at": "2026-12-30T05:42:01.618634Z",
+            "source": "msg-05"
+          },
+          "withdrawn_by": 7
+        },
+        {
+          "run": {
+            "from": "2026-02-20T00:00:00Z",
+            "value": "Head of Operations",
+            "event": 7,
+            "committed_at": "2026-12-30T05:42:09.902091Z",
+            "source": "msg-07"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "5": [
+          {
+            "from": "2026-02-20T00:00:00Z",
+            "value": "Operations Manager",
+            "event": 5,
+            "committed_at": "2026-12-30T05:42:01.618634Z",
+            "source": "msg-05"
+          }
+        ],
+        "7": [
+          {
+            "from": "2026-02-20T00:00:00Z",
+            "value": "Head of Operations",
+            "event": 7,
+            "committed_at": "2026-12-30T05:42:09.902091Z",
+            "source": "msg-07"
+          }
+        ]
+      }
+    },
+    "seats": {
+      "history": [
+        {
+          "run": {
+            "from": "2026-02-03T00:00:00Z",
+            "value": 5,
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          },
+          "withdrawn_by": null
+        },
+        {
+          "run": {
+            "from": "2026-04-15T00:00:00Z",
+            "value": 12,
+            "event": 11,
+            "committed_at": "2026-12-30T05:42:30.098188Z",
+            "source": "msg-11"
+          },
+          "withdrawn_by": 12
+        },
+        {
+          "run": {
+            "from": "2026-04-15T00:00:00Z",
+            "value": 11,
+            "event": 12,
+            "committed_at": "2026-12-30T05:42:35.593935Z",
+            "source": "msg-12"
+          },
+          "withdrawn_by": null
+        }
+      ],
+      "timelines": {
+        "4": [
+          {
+            "from": "2026-02-03T00:00:00Z",
+            "value": 5,
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          }
+        ],
+        "11": [
+          {
+            "from": "2026-02-03T00:00:00Z",
+            "value": 5,
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          },
+          {
+            "from": "2026-04-15T00:00:00Z",
+            "value": 12,
+            "event": 11,
+            "committed_at": "2026-12-30T05:42:30.098188Z",
+            "source": "msg-11"
+          }
+        ],
+        "12": [
+          {
+            "from": "2026-02-03T00:00:00Z",
+            "value": 5,
+            "event": 4,
+            "committed_at": "2026-12-30T05:41:57.223705Z",
+            "source": "msg-04"
+          },
+          {
+            "from": "2026-04-15T00:00:00Z",
+            "value": 11,
+            "event": 12,
+            "committed_at": "2026-12-30T05:42:35.593935Z",
+            "source": "msg-12"
+          }
+        ]
+      }
+    }
+  }
+}
