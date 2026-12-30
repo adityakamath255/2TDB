@@ -6,7 +6,7 @@ The earlier Rust library, an embedded store on SQLite, is on the [`rust`](https:
 
 ## Demo
 
-The demo page at https://adityakamath255.github.io/2TDB/ charts each of one customer's facts over valid time and recording events, and queries the live API at the point you pick. If the browser can't get an answer from the API, the page shows a saved one and says so. The agent recorded the facts from the evaluation's 26 messages as 24 events, including corrections, back-dated moves and scheduled changes. It recorded two of the eight corrections, to the email address and the phone number, as changes from the day the customer sent them, so the wrong value still reads for the days before. The customer and its contact details are invented.
+The demo page at https://adityakamath255.github.io/2TDB/ charts each of one customer's facts over valid time and recording events, and queries the live API at the point you pick. If the browser can't get an answer from the API, the page shows a saved one and says so. The agent recorded the facts from the evaluation's 26 messages as 24 events, including corrections, back-dated moves and scheduled changes. The customer and its contact details are invented.
 
 The API runs at https://2tdb.duckdns.org. To call it yourself, open https://2tdb.duckdns.org/docs, choose Authorize and paste the key below, or use curl. The key is public on purpose. It reads only the demo tenant and can't commit.
 
@@ -202,7 +202,7 @@ CI runs the same tests on pushes to `main` and on pull requests, after `uv run r
 - A read walks past every withdrawn run that starts between the run it wants and the read time. At 1,000 keys of 200 runs, `state` took 19 ms with none withdrawn, 20 ms with every other run withdrawn, and 43 ms with each key's latest 100 withdrawn. Replacing a run's value doesn't add to this, only removing, moving or merging runs.
 - One tenant's commits run one at a time, so a stuck writer holds up that tenant until it times out.
 - The evaluation is one scripted customer and 24 questions. The correction cases were also used to choose the correction model and write the agent's prompt, so they test the situations it was designed for rather than unseen ones. Its history is short enough to put in the prompt whole, which answers every question too, so it doesn't show that the store makes answers more accurate than that.
-- No question asks what a corrected fact reads for the days before its correction. In all three repeats the agent recorded the email address's typo as a change from the next day, and still answered every question.
+- The agent sometimes records a correction as a change from the day the customer sent it. In the demo it did this for two of the eight: the current values are right, but the mistyped email address still reads for one day and the wrong phone number for 13. No evaluation question checks this, and the email case happened in all three repeats.
 - The evaluation asks about the transaction axis only relative to a correction ("before the customer corrected it"), never as of a date. The agent's tools see each fact's source message but not when it arrived, and commit times are when the evaluation ran.
 - The agent's facts come from a fixed attribute list; anything else goes into free-text notes.
 - The agent doesn't send `based_on`, so two messages from one customer handled at the same time could each edit from a read the other has outdated. The evaluation and the seed handle one message at a time.
